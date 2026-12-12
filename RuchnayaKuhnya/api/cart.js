@@ -50,7 +50,8 @@ export default async function handler(req, res) {
   if (action === "auth") {
     try { return await proxyNeonAuth(req, res); }
     catch (error) { console.error("Neon Auth proxy", error); return json(res, 502, { error: "Сервис авторизации временно недоступен" }); }
-  }\n  if (action === "account") {
+  }
+  if (action === "account") {
     try {
       const userId = await accountUser(req);
       const sql = db();

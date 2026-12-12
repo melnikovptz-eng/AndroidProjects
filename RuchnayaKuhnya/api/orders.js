@@ -1,12 +1,29 @@
 import { db, json, method } from "../lib/db.js";
 import { requirePermission } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+const AUTH_JWKS = new URL("https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json");
+const authJwks = createRemoteJWKSet(AUTH_JWKS);
+async function optionalCustomerId(req) {
+ const h=String(req.headers.authorization||"");
+ if(!h.startsWith("Bearer ")) return null;
+ try { const {payload}=await jwtVerify(h.slice(7),authJwks); return payload.sub?String(payload.sub):null; }
+ catch { return null; }
+}
 const ORDER_STATUSES=["awaiting_confirmation","confirmed","preparing","ready","delivering","completed","cancelled"];
 export default async function handler(req,res){
  if(!method(req,res,["GET","POST","PATCH"]))return;
  try{
   const sql=db();
   if(req.method==="GET"){
+   if(String(req.query?.action||"")==="mine"){
+    const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
+    const mine=await sql\`SELECT o.id,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
+      COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
+      FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
+      WHERE o.customer_user_id=\${userId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100\`;
+    return json(res,200,{orders:mine});
+   }
    const actor=await requirePermission(req,res,"orders:read");if(!actor)return;
    const status=String(req.query?.status||"all");
    const q=String(req.query?.q||"").trim().slice(0,100);
@@ -39,9 +56,10 @@ export default async function handler(req,res){
   const normalized=requested.map(item=>{const p=(item.productId&&byId.get(item.productId))||byName.get(item.name);if(!p)throw new Error("PRODUCT_NOT_FOUND");return{productId:Number(p.id),name:p.name,quantity:item.quantity,unit:p.unit,unitPrice:Number(p.price_rub),lineTotal:Math.round(Number(p.price_rub)*item.quantity)}});
   const goodsTotal=normalized.reduce((s,x)=>s+x.lineTotal,0);
   const deliveryRaw=Number(body.deliveryTotal??body.delivery??0),deliveryTotal=Number.isFinite(deliveryRaw)?Math.max(0,Math.min(50000,Math.round(deliveryRaw))):0;
+  const customerUserId=await optionalCustomerId(req);
   const created=await sql`WITH new_order AS (
-   INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total)
-   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal}) RETURNING id
+   INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total,customer_user_id)
+   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId}) RETURNING id
   ),inserted_items AS (
    INSERT INTO order_items(order_id,product_id,product_name,quantity,unit,unit_price,line_total)
    SELECT n.id,i.product_id,i.name,i.quantity,i.unit,i.unit_price,i.line_total FROM new_order n

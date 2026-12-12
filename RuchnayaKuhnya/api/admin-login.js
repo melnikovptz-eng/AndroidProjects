@@ -1,8 +1,9 @@
 import crypto from "node:crypto";
 import { json, method } from "../lib/db.js";
-import { issueSession, clearSession } from "../lib/auth.js";
+import { issueSession, clearSession, isAdmin } from "../lib/auth.js";
 export default function handler(req,res){
- if(!method(req,res,["POST","DELETE"]))return;
+ if(!method(req,res,["GET","POST","DELETE"]))return;
+ if(req.method==="GET")return json(res,200,{authenticated:isAdmin(req)});
  if(req.method==="DELETE"){clearSession(res);return json(res,200,{ok:true})}
  const configured=process.env.ADMIN_PASSWORD,secret=process.env.ADMIN_SESSION_SECRET;
  if(!configured||!secret)return json(res,503,{error:"Администратор ещё не настроен: добавьте ADMIN_PASSWORD и ADMIN_SESSION_SECRET в Vercel."});

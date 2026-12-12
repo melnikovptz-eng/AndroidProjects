@@ -4,6 +4,38 @@ import { createRemoteJWKSet, jwtVerify } from "jose";
 const AUTH_JWKS = new URL("https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json");
 const jwks = createRemoteJWKSet(AUTH_JWKS);
 
+async function proxyNeonAuth(req, res) {
+  const base = "https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth";
+  const pathValue = Array.isArray(req.query?.path) ? req.query.path.join("/") : String(req.query?.path || "");
+  const safePath = pathValue.split("/").filter(Boolean).map(encodeURIComponent).join("/");
+  const incoming = new URL(req.url, "https://storefront.invalid");
+  const target = new URL(base + (safePath ? "/" + safePath : ""));
+  for (const [key, value] of incoming.searchParams) {
+    if (key !== "action" && key !== "path") target.searchParams.append(key, value);
+  }
+  const headers = new Headers();
+  for (const key of ["content-type", "accept", "cookie", "authorization", "origin", "user-agent"]) {
+    const value = req.headers[key];
+    if (value) headers.set(key, Array.isArray(value) ? value.join(", ") : value);
+  }
+  const options = { method: req.method, headers, redirect: "manual" };
+  if (!["GET", "HEAD"].includes(req.method)) {
+    options.body = typeof req.body === "string" ? req.body : JSON.stringify(req.body || {});
+  }
+  const upstream = await fetch(target, options);
+  res.statusCode = upstream.status;
+  for (const key of ["content-type", "cache-control", "location", "retry-after", "www-authenticate"]) {
+    const value = upstream.headers.get(key);
+    if (value) res.setHeader(key, value);
+  }
+  const cookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
+  if (cookies.length) {
+    res.setHeader("Set-Cookie", cookies.map(cookie => cookie.replace(/;\\s*Domain=[^;]+/i, "")));
+  }
+  const bytes = Buffer.from(await upstream.arrayBuffer());
+  return res.end(bytes);
+}
+
 async function accountUser(req) {
   const header = String(req.headers.authorization || "");
   const token = header.startsWith("Bearer ") ? header.slice(7) : "";
@@ -15,7 +47,7 @@ async function accountUser(req) {
 
 export default async function handler(req, res) {
   const action = String(req.query?.action || "");
-  if (action === "account") {
+  if (action === "auth") {\n    try { return await proxyNeonAuth(req, res); }\n    catch (error) { console.error("Neon Auth proxy", error); return json(res, 502, { error: "Сервис авторизации временно недоступен" }); }\n  }\n  if (action === "account") {
     try {
       const userId = await accountUser(req);
       const sql = db();

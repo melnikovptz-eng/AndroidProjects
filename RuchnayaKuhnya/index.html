@@ -75,7 +75,7 @@ async function loadCatalog(){try{const res=await fetch('/api/products',{cache:'n
 try{const saved=JSON.parse(localStorage.getItem('rk_cart_v1')||'{}');if(saved&&typeof saved==='object'&&!Array.isArray(saved))cart=Object.fromEntries(Object.entries(saved).filter(([k,v])=>Number.isFinite(Number(v))&&Number(v)>0&&Number(v)<=100000).map(([k,v])=>[k,Number(v)]))}catch{}loadCatalog();setInterval(()=>{liveReady=false;syncLiveCart()},60000);
 </script><script type="module">
 import { createAuthClient } from 'https://esm.sh/@neondatabase/neon-js/auth';
-const auth=createAuthClient('https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth');
+const auth=createAuthClient(new URL('/auth', location.origin).toString());
 window.rkAuth=auth;
 try{const result=await auth.getSession();window.rkAuthSession(result?.data||null)}catch(error){console.warn('Neon Auth unavailable',error)}
 </script></body></html>

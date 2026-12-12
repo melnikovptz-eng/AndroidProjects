@@ -40,7 +40,7 @@ export default async function handler(req,res){
    const q=String(req.query?.q||"").trim().slice(0,100);
    const rows=await sql`SELECT o.id,o.customer_name AS name,o.phone,o.address,o.comment,
     o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,
-    o.payment_status AS "paymentStatus",o.created_at AS "createdAt",
+    o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
     COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
     FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
     WHERE (${status}='all' OR o.status=${status} OR (${status}='unpaid' AND o.payment_status='unpaid'))
@@ -51,6 +51,16 @@ export default async function handler(req,res){
   if(req.method==="PATCH"){
    const actor=await requirePermission(req,res,"orders:manage");if(!actor)return;
    const {id,status}=req.body||{};
+   if(req.body?.action==="confirm-sbp-payment"){
+    if(!["owner","admin"].includes(actor.role))return json(res,403,{error:"Подтверждать оплату может только владелец или администратор."});
+    if(!Number.isSafeInteger(Number(id))||Number(id)<=0)return json(res,400,{error:"Недопустимый номер заказа"});
+    const payment=await sql`SELECT payment_method,payment_status FROM orders WHERE id=${Number(id)} LIMIT 1`;
+    if(!payment.length)return json(res,404,{error:"Заказ не найден"});
+    if(payment[0].payment_method!=="sbp")return json(res,409,{error:"Этот заказ не ожидает ручного подтверждения СБП."});
+    await sql`UPDATE orders SET payment_status='paid',updated_at=NOW() WHERE id=${Number(id)} AND payment_status<>'paid'`;
+    await audit(actor,"sbp_payment_confirmed","order",id,{});
+    return json(res,200,{ok:true,paymentStatus:"paid"});
+   }
    if(!Number.isSafeInteger(Number(id))||Number(id)<=0||!ORDER_STATUSES.includes(status))return json(res,400,{error:"Недопустимый статус"});
    const rows=await sql`UPDATE orders SET status=${status},updated_at=NOW() WHERE id=${Number(id)} RETURNING id,status`;
    if(!rows.length)return json(res,404,{error:"Заказ не найден"});

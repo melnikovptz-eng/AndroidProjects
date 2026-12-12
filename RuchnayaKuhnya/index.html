@@ -9,7 +9,7 @@
 </style></head>
 <body>
 <header class="top">🍃 Ручная кухня Елены　/　Голубцы</header>
-<main class="wrap"><section><img id="hero" class="hero" src="assets/pork_beef.svg" alt="Голубцы"></section><section>
+<main class="wrap"><section><img id="hero" class="hero" src="src/assets/pork_beef.svg" alt="Голубцы"></section><section>
 <h1>Голубцы</h1><p class="muted">Домашние, нежные и сочные</p><div class="badge">Домашняя кухня · заказ на сайте</div>
 <b>Выберите начинку:</b><div id="list"></div><button class="add" onclick="add()">Добавить выбранные голубцы в корзину</button>
 <p class="note">Минимальный заказ — 1 кг. Каждое нажатие «+» добавляет 500 г. Можно заказать несколько начинок — вес каждой учитывается отдельно.</p>
@@ -33,9 +33,9 @@
 <script>
 const data=[{"id":"pork_beef","name":"Свинина + говядина","price":650},{"id":"pork_chicken","name":"Свинина + курица","price":550},{"id":"pork","name":"Свинина","price":500},{"id":"chicken","name":"Курица","price":500},{"id":"lazy","name":"Ленивые голубцы","price":500},{"id":"pekin","name":"Пекинская капуста","price":600},{"id":"vegetarian","name":"Овощи и грибы","price":500}];
 let selected=data[0].id,cart={},quotedDelivery=null;const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(n)+' ₽',kg=n=>(n/2).toLocaleString('ru-RU',{minimumFractionDigits:1})+' кг';
-function gallery(){$('hero').src='assets/'+selected+'.svg'}
+function gallery(){$('hero').src='src/assets/'+selected+'.svg'}
 function subtotal(){return data.reduce((s,f)=>s+(cart[f.id]||0)/2*f.price,0)}
-function render(){$('list').innerHTML=data.map(f=>'<div class="row '+(f.id===selected?'active':'')+'" onclick="selected=\''+f.id+'\';gallery();render()"><div class="dot">'+(f.id===selected?'✓':'')+'</div><img src="assets/'+f.id+'.svg" alt=""><div><div class="name">'+f.name+'</div><div class="price">'+money(f.price)+' / кг</div></div><div class="qty" onclick="event.stopPropagation()"><button onclick="change(\''+f.id+'\',-1)">−</button><span>'+(cart[f.id]?kg(cart[f.id]):'—')+'</span><button class="plus" onclick="change(\''+f.id+'\',1)">+</button></div></div>').join('');
+function render(){$('list').innerHTML=data.map(f=>'<div class="row '+(f.id===selected?'active':'')+'" onclick="selected=\''+f.id+'\';gallery();render()"><div class="dot">'+(f.id===selected?'✓':'')+'</div><img src="src/assets/'+f.id+'.svg" alt=""><div><div class="name">'+f.name+'</div><div class="price">'+money(f.price)+' / кг</div></div><div class="qty" onclick="event.stopPropagation()"><button onclick="change(\''+f.id+'\',-1)">−</button><span>'+(cart[f.id]?kg(cart[f.id]):'—')+'</span><button class="plus" onclick="change(\''+f.id+'\',1)">+</button></div></div>').join('');
 let a=data.filter(f=>cart[f.id]);$('items').innerHTML=a.length?a.map(f=>'<div class="item">Голубцы · '+f.name+'<br>'+kg(cart[f.id])+' · '+money(cart[f.id]/2*f.price)+'</div>').join(''):'Корзина пока пуста';$('total').textContent=money(subtotal())}
 function change(id,n){if(!cart[id]&&n<0)return;cart[id]=Math.max(0,(cart[id]||0)+n);if(cart[id]===0)delete cart[id];render();quotedDelivery=null}
 function add(){change(selected,1)}

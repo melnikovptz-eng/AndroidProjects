@@ -17,7 +17,17 @@ export default async function handler(req,res){
  try{
   const sql=db();
   if(req.method==="GET"){
-   if(String(req.query?.action||"")==="mine"){
+   const requestedAction=String(req.query?.action||"");
+   if(requestedAction==="checkout-profile"){
+    const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
+    const latest=await sql`SELECT customer_name AS name,phone FROM orders
+      WHERE customer_user_id=${userId} ORDER BY created_at DESC LIMIT 1`;
+    const addresses=await sql`SELECT address,MAX(created_at) AS "lastUsed" FROM orders
+      WHERE customer_user_id=${userId} AND NULLIF(TRIM(address),'') IS NOT NULL
+      GROUP BY address ORDER BY MAX(created_at) DESC LIMIT 30`;
+    return json(res,200,{profile:latest[0]||null,addresses:addresses.map(x=>x.address)});
+   }
+   if(requestedAction==="mine"){
     const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
     const mine=await sql`SELECT o.id,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
       COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items

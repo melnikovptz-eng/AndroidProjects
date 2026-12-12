@@ -30,7 +30,7 @@ async function proxyNeonAuth(req, res) {
   }
   const cookies = typeof upstream.headers.getSetCookie === "function" ? upstream.headers.getSetCookie() : [];
   if (cookies.length) {
-    res.setHeader("Set-Cookie", cookies.map(cookie => cookie.replace(/;\\s*Domain=[^;]+/i, "")));
+    res.setHeader("Set-Cookie", cookies.map(cookie => cookie.replace(/;\s*Domain=[^;]+/i, "")));
   }
   const bytes = Buffer.from(await upstream.arrayBuffer());
   return res.end(bytes);
@@ -47,7 +47,10 @@ async function accountUser(req) {
 
 export default async function handler(req, res) {
   const action = String(req.query?.action || "");
-  if (action === "auth") {\n    try { return await proxyNeonAuth(req, res); }\n    catch (error) { console.error("Neon Auth proxy", error); return json(res, 502, { error: "Сервис авторизации временно недоступен" }); }\n  }\n  if (action === "account") {
+  if (action === "auth") {
+    try { return await proxyNeonAuth(req, res); }
+    catch (error) { console.error("Neon Auth proxy", error); return json(res, 502, { error: "Сервис авторизации временно недоступен" }); }
+  }\n  if (action === "account") {
     try {
       const userId = await accountUser(req);
       const sql = db();

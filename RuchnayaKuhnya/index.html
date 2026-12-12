@@ -32,11 +32,22 @@
 </div></div>
 <script>
 const data=[{"id":"pork_beef","name":"Свинина + говядина","price":650},{"id":"pork_chicken","name":"Свинина + курица","price":550},{"id":"pork","name":"Свинина","price":500},{"id":"chicken","name":"Курица","price":500},{"id":"lazy","name":"Ленивые голубцы","price":500},{"id":"pekin","name":"Пекинская капуста","price":600},{"id":"vegetarian","name":"Овощи и грибы","price":500}];
-let selected=data[0].id,cart={},quotedDelivery=null;const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(n)+' ₽',kg=n=>(n/2).toLocaleString('ru-RU',{minimumFractionDigits:1})+' кг';
+let selected=data[0].id,cart={},quotedDelivery=null;
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(n)+' ₽',kg=n=>(n/2).toLocaleString('ru-RU',{minimumFractionDigits:1})+' кг';
+const sessionKey='rk_visitor_session';
+let visitorSession=localStorage.getItem(sessionKey);
+if(!visitorSession){visitorSession=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2));localStorage.setItem(sessionKey,visitorSession)}
+let liveReady=false;
+async function syncLiveCart(){
+ try{
+  if(!liveReady){const p=await fetch('/api/presence',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:visitorSession,consent:false,page:location.pathname})});if(!p.ok)return;liveReady=true}
+  await fetch('/api/cart',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({sessionId:visitorSession,items:data.filter(f=>cart[f.id]).map(f=>({name:f.name,quantity:cart[f.id]*0.5,unit:'кг',weightGrams:cart[f.id]*500}))})});
+ }catch(e){/* storefront remains usable if live analytics is unavailable */}
+}
 function gallery(){$('hero').src='assets/'+selected+'.svg'}
 function subtotal(){return data.reduce((s,f)=>s+(cart[f.id]||0)/2*f.price,0)}
 function render(){$('list').innerHTML=data.map(f=>'<div class="row '+(f.id===selected?'active':'')+'" onclick="selected=\''+f.id+'\';gallery();render()"><div class="dot">'+(f.id===selected?'✓':'')+'</div><img src="assets/'+f.id+'.svg" alt=""><div><div class="name">'+f.name+'</div><div class="price">'+money(f.price)+' / кг</div></div><div class="qty" onclick="event.stopPropagation()"><button onclick="change(\''+f.id+'\',-1)">−</button><span>'+(cart[f.id]?kg(cart[f.id]):'—')+'</span><button class="plus" onclick="change(\''+f.id+'\',1)">+</button></div></div>').join('');
-let a=data.filter(f=>cart[f.id]);$('items').innerHTML=a.length?a.map(f=>'<div class="item">Голубцы · '+f.name+'<br>'+kg(cart[f.id])+' · '+money(cart[f.id]/2*f.price)+'</div>').join(''):'Корзина пока пуста';$('total').textContent=money(subtotal())}
+let a=data.filter(f=>cart[f.id]);$('items').innerHTML=a.length?a.map(f=>'<div class="item">Голубцы · '+f.name+'<br>'+kg(cart[f.id])+' · '+money(cart[f.id]/2*f.price)+'</div>').join(''):'Корзина пока пуста';$('total').textContent=money(subtotal());syncLiveCart()}
 function change(id,n){if(!cart[id]&&n<0)return;cart[id]=Math.max(0,(cart[id]||0)+n);if(cart[id]===0)delete cart[id];render();quotedDelivery=null}
 function add(){change(selected,1)}
 function openCheckout(){if(!Object.keys(cart).length){alert('Сначала добавьте товары в корзину.');return}$('checkout').classList.add('open');$('orderSummary').textContent=data.filter(f=>cart[f.id]).map(f=>f.name+' — '+kg(cart[f.id])+' · '+money(cart[f.id]/2*f.price)).join('\n')+'\nТовары: '+money(subtotal());$('deliveryPrice').textContent='рассчитаем после ввода адреса';$('submitActions').classList.add('hidden');$('successBox').classList.remove('show');quotedDelivery=null}
@@ -45,4 +56,5 @@ async function calculateDelivery(){const name=$('customerName').value.trim(),pho
 $('quoteButton').disabled=true;$('quoteButton').textContent='Считаем…';try{const res=await fetch('/api/delivery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({address,items:data.filter(f=>cart[f.id]).map(f=>({name:f.name,weightGrams:cart[f.id]*500}))})});if(!res.ok)throw new Error('API error');const q=await res.json();quotedDelivery=q; $('deliveryPrice').textContent=money(q.price);$('deliveryStatus').textContent=q.message;$('submitActions').classList.remove('hidden')}catch(e){$('deliveryPrice').textContent='не удалось рассчитать';$('deliveryStatus').textContent='Сервис тестового расчёта временно недоступен. Попробуйте ещё раз.'}finally{$('quoteButton').disabled=false;$('quoteButton').textContent='Рассчитать доставку'}}
 async function submitOrder(){if(!quotedDelivery){alert('Сначала рассчитайте доставку.');return}const order={name:$('customerName').value.trim(),phone:$('customerPhone').value.trim(),address:$('customerAddress').value.trim(),comment:$('customerComment').value.trim(),items:data.filter(f=>cart[f.id]).map(f=>({name:f.name,weight:kg(cart[f.id]),weightGrams:cart[f.id]*500,price:cart[f.id]/2*f.price})),goodsTotal:subtotal(),delivery:quotedDelivery.price,total:subtotal()+quotedDelivery.price,mode:'demo'};try{const res=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(order)});if(!res.ok)throw new Error('API error');const result=await res.json();order.orderNumber=result.orderNumber;const saved=JSON.parse(localStorage.getItem('ruchnayaKuhnyaTestOrders')||'[]');saved.push({...order,createdAt:new Date().toISOString()});localStorage.setItem('ruchnayaKuhnyaTestOrders',JSON.stringify(saved));$('checkoutForm').classList.add('hidden');$('successBox').classList.add('show');$('successBox').innerHTML='<b>Тестовый заказ оформлен!</b><br>Номер: '+order.orderNumber+'<br>Товары: '+money(order.goodsTotal)+'<br>Тестовая доставка: '+money(order.delivery)+'<br><b>Итого: '+money(order.total)+'</b><br><br>Заказ сохранён в этом браузере. Курьер не вызван, оплата не производилась.'}catch(e){alert('Не удалось оформить тестовый заказ. Попробуйте ещё раз.')}}
 gallery();render();
+setInterval(()=>{liveReady=false;syncLiveCart()},60000);
 </script></body></html>

@@ -1,4 +1,4 @@
-const env=(name)=>String(process.env[name]||"").trim();
+import { openSecret } from "./secrets.js";
 
 function buildOrderMessage(order){
  const lines=[
@@ -10,31 +10,25 @@ function buildOrderMessage(order){
   `Сумма: ${order.total} ₽`
  ];
  if(order.comment)lines.push(`Комментарий: ${order.comment}`);
- return lines.join("\n").slice(0,3500);
+ return lines.join("\\n").slice(0,3500);
 }
 
-/**
- * Универсальный адаптер SMS-провайдера.
- * Переменные окружения:
- * SMS_PROVIDER_API_URL — URL метода отправки SMS у провайдера.
- * SMS_PROVIDER_TOKEN — API-токен провайдера (Bearer).
- * ORDER_SMS_TO — номер получателя уведомлений в международном формате.
- * SMS_PROVIDER_SENDER — необязательное имя отправителя.
- *
- * Ожидаемый JSON-контракт: {to, from, text, message, metadata}.
- * Если провайдер использует другой формат, меняется только этот адаптер.
- */
-export async function notifyNewOrderBySms(order){
- const apiUrl=env("SMS_PROVIDER_API_URL");
- const token=env("SMS_PROVIDER_TOKEN");
- const to=env("ORDER_SMS_TO");
+/** Sends an order notification using the encrypted settings saved by the store owner. */
+export async function notifyNewOrderBySms(order, config={}){
+ if(!config.enabled)return {status:"disabled"};
+ const apiUrl=String(config.apiUrl||process.env.SMS_PROVIDER_API_URL||"").trim();
+ const to=String(config.recipient||process.env.ORDER_SMS_TO||"").trim();
+ const sender=String(config.sender||process.env.SMS_PROVIDER_SENDER||"").trim();
+ let token="";
+ try{token=config.tokenEnc?openSecret(config.tokenEnc):String(process.env.SMS_PROVIDER_TOKEN||"").trim()}
+ catch(error){console.error("SMS token decrypt failed",{message:error?.message});return {status:"configuration_error"}}
  if(!apiUrl||!token||!to)return {status:"waiting_for_provider_token"};
  let url;
  try{url=new URL(apiUrl);if(url.protocol!=="https:")return {status:"configuration_error"}}
  catch{return {status:"configuration_error"}}
- const text=buildOrderMessage(order);
- const payload={to,from:sender||undefined,text,message:text,metadata:{event:"new_order",orderNumber:String(order.orderNumber)}};
  try{
+  const message=buildOrderMessage(order);
+  const payload={to,from:sender||undefined,text:message,message,metadata:{event:"new_order",orderNumber:String(order.orderNumber)}};
   const response=await fetch(url,{method:"POST",headers:{
    "Authorization":`Bearer ${token}`,
    "Content-Type":"application/json",

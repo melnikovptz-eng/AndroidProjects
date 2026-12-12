@@ -1,6 +1,7 @@
 import { db, json, method } from "../lib/db.js";
 import { requirePermission } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
+import { notifyNewOrderBySms } from "../lib/sms-provider.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 const AUTH_JWKS = new URL("https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json");
 const authJwks = createRemoteJWKSet(AUTH_JWKS);
@@ -66,6 +67,8 @@ export default async function handler(req,res){
    CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalized)}::jsonb) AS i(product_id bigint,name text,quantity numeric,unit text,unit_price integer,line_total integer)
    RETURNING id
   ) SELECT n.id FROM new_order n`;
-  return json(res,201,{orderNumber:String(created[0].id),status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal});
+  const orderNumber=String(created[0].id);
+  const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))});
+  return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification:sms.status});
  }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});console.error("orders API",error);return json(res,500,{error:"Не удалось сохранить заказ"})}
 }

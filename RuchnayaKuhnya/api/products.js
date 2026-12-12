@@ -16,7 +16,9 @@ export default async function handler(req,res){
   const actor=await requirePermission(req,res,"products:manage");if(!actor)return;
   if(req.method==="POST"||req.method==="PUT"){
    const p=req.body||{};
-   if(!p.name||!p.category||!Number.isInteger(Number(p.price))||Number(p.price)<0)return json(res,400,{error:"Проверьте название, категорию и цену"});\n   const imageUrl=p.imageUrl==null||p.imageUrl===""?null:String(p.imageUrl);\n   if(imageUrl&&!/^https:\\/\\//i.test(imageUrl))return json(res,400,{error:"Ссылка на фотографию должна начинаться с https://"});
+   if(!p.name||!p.category||!Number.isInteger(Number(p.price))||Number(p.price)<0)return json(res,400,{error:"Проверьте название, категорию и цену"});
+   const imageUrl=p.imageUrl==null||p.imageUrl===""?null:String(p.imageUrl);
+   if(imageUrl&&!imageUrl.startsWith("https://"))return json(res,400,{error:"Ссылка на фотографию должна начинаться с https://"});
    if(req.method==="POST"){
     const rows=await sql`INSERT INTO products(name,category,description,price_rub,unit,image_url,active,sort_order)
       VALUES(${String(p.name).trim().slice(0,180)},${String(p.category).slice(0,80)},${String(p.description||"").slice(0,2000)},${Number(p.price)},${String(p.unit||"шт.").slice(0,20)},${imageUrl},${p.active!==false},${Number(p.sortOrder)||0}) RETURNING id`;

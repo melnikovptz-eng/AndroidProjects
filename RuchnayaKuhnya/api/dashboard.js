@@ -2,7 +2,9 @@ import { db,json,method } from "../lib/db.js";
 import { requirePermission } from "../lib/auth.js";
 export default async function handler(req,res){
  if(!method(req,res,["GET"]))return;
- const actor=await requirePermission(req,res,"dashboard:read");if(!actor)return;\n const range=String(req.query?.range||"today");\n if(range!=="today"&&!await requirePermission(req,res,"analytics:read"))return;
+ const actor=await requirePermission(req,res,"dashboard:read");if(!actor)return;
+ const range=String(req.query?.range||"today");
+ if(range!=="today"&&!await requirePermission(req,res,"analytics:read"))return;
  try{
   const sql=db();
   const [summary,hours,visitors,carts,top,days]=await Promise.all([

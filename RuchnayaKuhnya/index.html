@@ -31,7 +31,7 @@
 <div class="actions hidden" id="submitActions"><button class="primary" onclick="submitOrder()">Подтвердить заказ</button></div>
 </div><div class="success" id="successBox"></div><p class="status">Пока работает тестовый расчёт доставки. Оплата онлайн ещё не подключена.</p></div></div>
 <script>
-const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽',kg=g=>(g/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' кг';
+const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽',esc=s=>String(s??'').replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c])),kg=g=>(g/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' кг';
 const fallback=[
  {key:'Свинина + говядина',image:'assets/pork_beef.svg'},
  {key:'Свинина + курица',image:'assets/pork_chicken.svg'},

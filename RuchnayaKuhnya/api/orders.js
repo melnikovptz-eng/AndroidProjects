@@ -13,9 +13,8 @@ export default async function handler(req,res){
    if(!requireAdmin(req,res))return;
    const {id,status}=req.body||{};
    const allowed=["awaiting_confirmation","confirmed","preparing","ready","delivering","completed","cancelled"];
-   const pays=["unpaid","paid","refunded"];
-   if(!Number.isInteger(Number(id))||!allowed.includes(status)||(paymentStatus&&!pays.includes(paymentStatus)))return json(res,400,{error:"Недопустимый статус"});
-   const rows=await sql`UPDATE orders SET status=${status},payment_status=COALESCE(${paymentStatus||null},payment_status),updated_at=NOW() WHERE id=${Number(id)} RETURNING id`;
+   if(!Number.isInteger(Number(id))||!allowed.includes(status))return json(res,400,{error:"Недопустимый статус"});
+   const rows=await sql`UPDATE orders SET status=${status},updated_at=NOW() WHERE id=${Number(id)} RETURNING id`;
    return rows.length?json(res,200,{ok:true}):json(res,404,{error:"Заказ не найден"});
   }
   const b=req.body||{};

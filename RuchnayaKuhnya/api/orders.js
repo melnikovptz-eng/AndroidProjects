@@ -11,7 +11,7 @@ export default async function handler(req,res){
   }
   if(req.method==="PATCH"){
    if(!requireAdmin(req,res))return;
-   const {id,status,paymentStatus}=req.body||{};
+   const {id,status}=req.body||{};
    const allowed=["awaiting_confirmation","confirmed","preparing","ready","delivering","completed","cancelled"];
    const pays=["unpaid","paid","refunded"];
    if(!Number.isInteger(Number(id))||!allowed.includes(status)||(paymentStatus&&!pays.includes(paymentStatus)))return json(res,400,{error:"Недопустимый статус"});

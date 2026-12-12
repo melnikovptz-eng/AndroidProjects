@@ -1,5 +1,5 @@
 import { db, json, method } from "../lib/db.js";
-import { requirePermission, hashPassword, permissionsForRole } from "../lib/auth.js";
+import { requirePermission, hashPassword, permissionsForRole, issueSession } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 const ROLES = ["admin","manager","operator","analyst"];
 export default async function handler(req, res) {
@@ -36,7 +36,16 @@ export default async function handler(req, res) {
     const target = targetRows[0];
     if (!target) return json(res, 404, { error: "Администратор не найден." });
     if (Number(target.id) === Number(actor.id) && (req.method === "DELETE" || req.body?.active === false)) return json(res, 400, { error: "Нельзя отключить собственную учётную запись." });
-    if (target.role === "owner") return json(res, 403, { error: "Учётную запись владельца нельзя отключить или изменить из панели." });
+    if (target.role === "owner") {
+      if (req.method !== "PATCH" || Number(target.id) !== Number(actor.id)) return json(res, 403, { error: "Учётную запись владельца может менять только сам владелец." });
+      const password = String(req.body?.password || "");
+      if (password.length < 12 || password.length > 200) return json(res, 400, { error: "Пароль должен содержать не менее 12 символов." });
+      const updated = await sql`UPDATE admin_users SET password_hash=${hashPassword(password)},token_version=token_version+1,updated_at=NOW()
+        WHERE id=${id} RETURNING id,username,display_name,role,token_version`;
+      issueSession(res, updated[0]);
+      await audit(actor, "owner_password_changed", "admin", id);
+      return json(res, 200, { ok: true });
+    }
     if (req.method === "DELETE") {
       await sql`UPDATE admin_users SET active=FALSE, token_version=token_version+1, updated_at=NOW() WHERE id=${id}`;
       await audit(actor, "admin_disabled", "admin", id, { username: target.username });

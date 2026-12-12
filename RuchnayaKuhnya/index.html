@@ -16,7 +16,7 @@
 <header class="top"><div class="logo"><span class="logoMark">♨</span>Ручная кухня Елены</div><div class="topright"><button class="cartlink" onclick="document.getElementById('cartbar').scrollIntoView({behavior:'smooth'})">🛒 Корзина <span id="cartCount" class="cartcount">0</span></button><button class="hamb" aria-label="Меню">☰</button></div></header>
 <div class="crumb">⌂　Главная　›　Каталог　›　<b>Голубцы</b></div>
 <main class="shop">
-<section class="gallery"><div class="heroWrap"><img id="hero" class="hero" src="assets/pork_beef.svg" alt="Домашние голубцы"><button class="galleryArrow left" onclick="moveGallery(-1)">‹</button><button class="galleryArrow right" onclick="moveGallery(1)">›</button></div><div class="thumbs" id="thumbs"></div><div class="benefits"><span><i>♧</i> Натуральные ингредиенты</span><span><i>♙</i> Домашний рецепт</span><span><i>♡</i> Приготовлено с любовью</span></div></section>
+<section class="gallery"><div class="heroWrap"><img id="hero" class="hero" src="assets/food/pork_beef.jpg" alt="Домашние голубцы"><button class="galleryArrow left" onclick="moveGallery(-1)">‹</button><button class="galleryArrow right" onclick="moveGallery(1)">›</button></div><div class="thumbs" id="thumbs"></div><div class="benefits"><span><i>♧</i> Натуральные ингредиенты</span><span><i>♙</i> Домашний рецепт</span><span><i>♡</i> Приготовлено с любовью</span></div></section>
 <section class="details"><h1>Голубцы</h1><p class="subtitle">Нежные, сочные, с различными начинками</p><div class="sectionline"></div><h2 class="sectiontitle">Выберите начинку:</h2><div class="products" id="products"></div><button class="addBtn" onclick="addSelected()">🛒　Добавить выбранные в корзину</button><p class="note">Вес регулируется с шагом 500 г. Вы можете выбрать несколько начинок — стоимость каждой рассчитывается отдельно.</p></section>
 </main>
 <footer class="cartbar" id="cartbar"><div class="cartitems" id="cartItems"><div class="empty">Корзина пока пуста</div></div><div class="totalbox"><small>Итого:</small><b id="total">0 ₽</b></div><button class="checkoutBtn" onclick="openCheckout()">Оформить заказ</button></footer>
@@ -36,13 +36,13 @@ const money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';
 const kg=g=>(g/1000).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+' кг';
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const fallback=[
- {key:'Свинина + говядина',image:'assets/pork_beef.svg'},
- {key:'Свинина + курица',image:'assets/pork_chicken.svg'},
- {key:'Свинина',image:'assets/pork.svg'},
- {key:'Курица',image:'assets/chicken.svg'},
- {key:'Ленивые голубцы',image:'assets/lazy.svg'},
- {key:'Пекинская капуста',image:'assets/pekin.svg'},
- {key:'Овощи и грибы',image:'assets/vegetarian.svg'}
+ {key:'Свинина + говядина',image:'assets/food/pork_beef.jpg'},
+ {key:'Свинина + курица',image:'assets/food/pork_chicken.jpg'},
+ {key:'Свинина',image:'assets/food/pork.jpg'},
+ {key:'Курица',image:'assets/food/chicken.jpg'},
+ {key:'Ленивые голубцы',image:'assets/food/lazy.jpg'},
+ {key:'Пекинская капуста',image:'assets/food/pekin.jpg'},
+ {key:'Овощи и грибы',image:'assets/food/vegetarian.jpg'}
 ];
 let data=[],cart={},selectedId=null,quotedDelivery=null,galleryIndex=0,liveReady=false;
 const sessionKey='rk_visitor_session';let visitorSession=localStorage.getItem(sessionKey);if(!visitorSession){visitorSession=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);localStorage.setItem(sessionKey,visitorSession)}

@@ -33,7 +33,7 @@ export async function notifyNewOrderBySms(order){
  try{url=new URL(apiUrl);if(url.protocol!=="https:")return {status:"configuration_error"}}
  catch{return {status:"configuration_error"}}
  const text=buildOrderMessage(order);
- const payload={to,from:env("SMS_PROVIDER_SENDER")||undefined,text,message:text,metadata:{event:"new_order",orderNumber:String(order.orderNumber)}};
+ const payload={to,from:sender||undefined,text,message:text,metadata:{event:"new_order",orderNumber:String(order.orderNumber)}};
  try{
   const response=await fetch(url,{method:"POST",headers:{
    "Authorization":`Bearer ${token}`,

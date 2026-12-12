@@ -68,7 +68,7 @@ export default async function handler(req,res){
    RETURNING id
   ) SELECT n.id FROM new_order n`;
   const orderNumber=String(created[0].id);
-  const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))});
+  const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;\n  const smsConfig=smsConfigRows[0]||{};\n  const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))},smsConfig);
   return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification:sms.status});
  }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});console.error("orders API",error);return json(res,500,{error:"Не удалось сохранить заказ"})}
 }

@@ -18,10 +18,10 @@ export default async function handler(req,res){
   if(req.method==="GET"){
    if(String(req.query?.action||"")==="mine"){
     const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
-    const mine=await sql\`SELECT o.id,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
+    const mine=await sql`SELECT o.id,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
       COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
       FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
-      WHERE o.customer_user_id=\${userId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100\`;
+      WHERE o.customer_user_id=${userId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100`;
     return json(res,200,{orders:mine});
    }
    const actor=await requirePermission(req,res,"orders:read");if(!actor)return;

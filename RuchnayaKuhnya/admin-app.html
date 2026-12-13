@@ -59,6 +59,20 @@ main{max-width:980px;margin:0 auto;padding:16px 14px 28px}.page{display:none}.pa
  <div class="pagehead"><div><h1>Настройки</h1><div class="sub">Приложение администратора</div></div></div>
  <div class="card"><div class="cardhead"><h3>Уведомления о заказах</h3></div><p class="sub">Разрешите уведомления браузера, чтобы получать сообщение о новых заказах, пока приложение открыто.</p><button class="btn block" onclick="enableNotifications()">Включить уведомления</button><div class="sub" id="notificationState" style="margin-top:9px"></div></div>
  <div class="card"><div class="cardhead"><h3>Установка на телефон</h3></div><p class="sub">Это устанавливаемое веб-приложение. В меню браузера выберите «Установить приложение» или «Добавить на главный экран».</p><button class="btn soft block" id="installBtn" onclick="installApp()">Установить приложение</button></div>
+ <div class="card" id="telegramSettingsCard">
+  <div class="cardhead"><h3>🤖 Telegram-бот</h3><span class="pill orange" id="telegramState">Проверка…</span></div>
+  <p class="sub">Подключите бота, созданного через @BotFather. Токен проверяется через Telegram и хранится только на сервере в зашифрованном виде. В браузер он не возвращается.</p>
+  <label class="field">Токен Telegram-бота<input id="telegramToken" type="password" autocomplete="new-password" placeholder="123456789:AA..."></label>
+  <div class="sub" id="telegramTokenState">Токен ещё не подключён.</div>
+  <button class="btn block" onclick="connectTelegram()">🔐 Подключить / заменить токен</button>
+  <label class="field" style="margin-top:14px"><input id="telegramEnabled" type="checkbox" style="width:auto;display:inline;margin-right:8px">Принимать заказы через Telegram</label>
+  <button class="btn soft block" onclick="toggleTelegram()">Сохранить режим работы</button>
+  <label class="field">Telegram chat ID владельца для уведомлений<input id="telegramAdminChat" inputmode="numeric" placeholder="Например, 123456789"></label>
+  <button class="btn soft block" onclick="testTelegram()">📨 Отправить тестовое сообщение</button>
+  <div class="sub" id="telegramMessage" style="margin-top:9px"></div>
+  <button class="btn danger block" style="margin-top:12px" onclick="disconnectTelegram()">Отключить и удалить токен</button>
+  <p class="warning" style="margin-top:10px">При замене токена старый бот перестанет принимать обновления после успешного подключения нового. Если заменили токен у того же бота — клиентам ничего делать не нужно. Если это другой бот, клиентам нужно один раз нажать /start у нового бота.</p>
+ </div>
  <div class="card"><div class="cardhead"><h3>Яндекс Доставка</h3><span class="pill orange" id="yandexState">Проверка настроек…</span></div><p class="sub">Вставьте OAuth-токен из личного кабинета Яндекс Доставки → Интеграция. Токен хранится на сервере в зашифрованном виде и не возвращается в браузер.</p><label class="field">OAuth-токен Яндекс Доставки<input id="yandexToken" type="password" autocomplete="new-password" placeholder="Вставьте OAuth-токен"></label><div class="sub" id="yandexTokenState">Токен ещё не проверен.</div><label class="field"><input id="yandexEnabled" type="checkbox" style="width:auto;display:inline;margin-right:8px">Включить получение координат и ссылок отслеживания</label><button class="btn block" onclick="saveYandexSettings()">Сохранить настройки Яндекса</button><div class="sub" id="yandexMessage" style="margin-top:8px"></div><div class="warning" style="margin-top:10px">Автоматическое создание заявки и вызов курьера пока не включены. После создания заявки в кабинете Яндекса укажите её ID в карточке заказа и нажмите «Обновить позицию Яндекса».</div></div>
  <div class="card"><button class="btn danger block" onclick="logout()">Выйти из аккаунта</button></div>
 </section>

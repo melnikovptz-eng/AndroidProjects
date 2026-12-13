@@ -74,6 +74,12 @@ main{max-width:980px;margin:0 auto;padding:16px 14px 28px}.page{display:none}.pa
   <p class="warning" style="margin-top:10px">При замене токена старый бот перестанет принимать обновления после успешного подключения нового. Если заменили токен у того же бота — клиентам ничего делать не нужно. Если это другой бот, клиентам нужно один раз нажать /start у нового бота.</p>
  </div>
  <div class="card"><div class="cardhead"><h3>Яндекс Доставка</h3><span class="pill orange" id="yandexState">Проверка настроек…</span></div><p class="sub">Вставьте OAuth-токен из личного кабинета Яндекс Доставки → Интеграция. Токен хранится на сервере в зашифрованном виде и не возвращается в браузер.</p><label class="field">OAuth-токен Яндекс Доставки<input id="yandexToken" type="password" autocomplete="new-password" placeholder="Вставьте OAuth-токен"></label><div class="sub" id="yandexTokenState">Токен ещё не проверен.</div><label class="field"><input id="yandexEnabled" type="checkbox" style="width:auto;display:inline;margin-right:8px">Включить получение координат и ссылок отслеживания</label><button class="btn block" onclick="saveYandexSettings()">Сохранить настройки Яндекса</button><div class="sub" id="yandexMessage" style="margin-top:8px"></div><div class="warning" style="margin-top:10px">Автоматическое создание заявки и вызов курьера пока не включены. После создания заявки в кабинете Яндекса укажите её ID в карточке заказа и нажмите «Обновить позицию Яндекса».</div></div>
+ <div class="card hidden" id="adminTeamCard">
+  <div class="cardhead"><h3>♧ Администраторы сайта</h3><span class="pill purple">Владелец</span></div>
+  <p class="sub">Создавайте учётные записи сотрудников, назначайте роли и отключайте доступ. Управление доступно только владельцу сайта.</p>
+  <button class="btn block" onclick="showMobileAdminForm()">＋ Создать администратора</button>
+  <div id="mobileAdminTeamList"><div class="empty">Загрузка списка…</div></div>
+ </div>
  <div class="card"><button class="btn danger block" onclick="logout()">Выйти из аккаунта</button></div>
 </section>
 </main>

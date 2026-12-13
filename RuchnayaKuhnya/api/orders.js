@@ -4,6 +4,7 @@ import { audit } from "../lib/audit.js";
 import { notifyNewOrderBySms } from "../lib/sms-provider.js";
 import { openSecret, sealSecret } from "../lib/secrets.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import crypto from "node:crypto";
 const AUTH_JWKS = new URL("https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json");
 const authJwks = createRemoteJWKSet(AUTH_JWKS);
 async function optionalCustomerId(req) {
@@ -12,8 +13,6 @@ async function optionalCustomerId(req) {
  try { const {payload}=await jwtVerify(h.slice(7),authJwks); return payload.sub?String(payload.sub):null; }
  catch { return null; }
 }
-import crypto from "node:crypto";
-
 
 async function telegram(token, methodName, payload={}) {
   const r=await fetch("https://api.telegram.org/bot"+token+"/"+methodName,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});

@@ -83,7 +83,7 @@
 </main>
 <nav class="navmobile"><button class="active" data-page="home" onclick="go('home')"><i>⌂</i>Главная</button><button data-page="products" onclick="go('products')"><i>▤</i>Товары</button><button data-page="orders" onclick="go('orders')"><i>▣</i>Заказы</button><button data-page="analytics" onclick="go('analytics')"><i>▥</i>Аналитика</button><button data-page="menu" onclick="go('menu')"><i>☰</i>Меню</button></nav>
 </div></div>
-<div class="login open" id="login"><div class="loginbox"><div class="logomark">♨</div><h2>Вход в панель</h2><p class="muted">Ручная кухня Елены</p><form onsubmit="login(event)"><label class="field">Логин<input id="username" autocomplete="username" value="owner" required></label><label class="field">Пароль<input id="password" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Войти</button></form><p class="notice" id="loginError"></p></div></div>
+<div class="login open" id="login"><div class="loginbox"><div class="logomark">♨</div><h2>Вход в панель</h2><p class="muted">Ручная кухня Елены</p><form onsubmit="login(event)"><label class="field">Логин<input id="username" autocomplete="username" value="admin" required></label><label class="field">Пароль<input id="password" type="password" autocomplete="current-password" required></label><button class="btn full" type="submit">Войти</button></form><p class="notice" id="loginError"></p></div></div>
 <div class="overlay" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="sheet"><div id="sheetBody"></div></div></div><div class="toast" id="toast"></div>
 <script>
 const $=id=>document.getElementById(id),money=n=>new Intl.NumberFormat('ru-RU').format(Number(n)||0)+' ₽';

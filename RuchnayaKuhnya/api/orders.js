@@ -57,6 +57,21 @@ export default async function handler(req,res){
   if(req.method==="PATCH"){
    const actor=await requirePermission(req,res,"orders:manage");if(!actor)return;
    const {id,status}=req.body||{};
+   if(req.body?.action==="dispatch-details"){
+    const orderId=Number(id);if(!Number.isSafeInteger(orderId)||orderId<=0)return json(res,400,{error:"Недопустимый номер заказа"});
+    const raw=req.body.prepMinutes,prep=raw==null||raw===""?null:Number(raw);
+    if(prep!==null&&(!Number.isInteger(prep)||prep<5||prep>600))return json(res,400,{error:"Время приготовления должно быть от 5 до 600 минут"});
+    const tracking=String(req.body.courierTrackingUrl||"").trim();if(tracking&&tracking.indexOf("https://")!==0)return json(res,400,{error:"Ссылка отслеживания должна начинаться с https://"});
+    const courierName=String(req.body.courierName||"").trim().slice(0,120)||null;
+    const courierPhone=String(req.body.courierPhone||"").trim().slice(0,40)||null;
+    const courierProvider=String(req.body.courierProvider||"").trim().slice(0,40)||null;
+    const courierOrderId=String(req.body.courierOrderId||"").trim().slice(0,120)||null;
+    const courierStatus=String(req.body.courierStatus||"").trim().slice(0,120)||null;
+    const rows=await sql`UPDATE orders SET prep_minutes=${prep},courier_name=${courierName},courier_phone=${courierPhone},courier_provider=${courierProvider},courier_order_id=${courierOrderId},courier_tracking_url=${tracking||null},courier_status=${courierStatus},updated_at=NOW() WHERE id=${orderId} RETURNING id`;
+    if(!rows.length)return json(res,404,{error:"Заказ не найден"});
+    await audit(actor,"order_dispatch_details_updated","order",orderId,{prepMinutes:prep,courierProvider,courierName,courierStatus,trackingUrlSet:!!tracking});
+    return json(res,200,{ok:true});
+   }
    if(req.body?.action==="confirm-sbp-payment"){
     if(!["owner","admin"].includes(actor.role))return json(res,403,{error:"Подтверждать оплату может только владелец или администратор."});
     if(!Number.isSafeInteger(Number(id))||Number(id)<=0)return json(res,400,{error:"Недопустимый номер заказа"});
@@ -68,9 +83,11 @@ export default async function handler(req,res){
     return json(res,200,{ok:true,paymentStatus:"paid"});
    }
    if(!Number.isSafeInteger(Number(id))||Number(id)<=0||!ORDER_STATUSES.includes(status))return json(res,400,{error:"Недопустимый статус"});
-   const rows=await sql`UPDATE orders SET status=${status},updated_at=NOW() WHERE id=${Number(id)} RETURNING id,status`;
+   const note=String(req.body?.note||"").trim().slice(0,500);
+   const rows=await sql`UPDATE orders SET status=${status},status_updated_at=NOW(),prep_started_at=CASE WHEN ${status}='preparing' THEN COALESCE(prep_started_at,NOW()) ELSE prep_started_at END,updated_at=NOW() WHERE id=${Number(id)} RETURNING id,status`;
    if(!rows.length)return json(res,404,{error:"Заказ не найден"});
-   await audit(actor,"order_status_changed","order",id,{status});
+   await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${Number(id)},${status},${note},${actor.id})`;
+   await audit(actor,"order_status_changed","order",id,{status,note});
    return json(res,200,{ok:true,status:rows[0].status});
   }
   const body=req.body||{};

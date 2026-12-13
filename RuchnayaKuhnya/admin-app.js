@@ -28,7 +28,7 @@ async function loadMobileAdminTeam(){
 }
 function showMobileAdminForm(){
  $("detailTitle").textContent="Новый администратор";
- $("detailBody").innerHTML='<form id="mobileAdminForm" onsubmit="createMobileAdmin(event)"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80"></label><label class="field">Логин<input name="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off"></label><label class="field">Пароль (минимум 12 символов)<input name="password" type="password" required minlength="12" maxlength="200" autocomplete="new-password"></label><label class="field">Роль<select name="role"><option value="manager">Менеджер</option><option value="operator">Оператор</option><option value="analyst">Аналитик</option><option value="admin">Администратор</option></select></label><button class="btn block" type="submit">Создать учётную запись</button></form>';
+ $("detailBody").innerHTML='<form id="mobileAdminForm" onsubmit="createMobileAdmin(event)"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80"></label><label class="field">Логин<input name="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off"></label><label class="field">Пароль<input name="password" type="password" required autocomplete="new-password"></label><label class="field">Роль<select name="role"><option value="manager">Менеджер</option><option value="operator">Оператор</option><option value="analyst">Аналитик</option><option value="admin">Администратор</option></select></label><button class="btn block" type="submit">Создать учётную запись</button></form>';
  $("detailWrap").classList.add("open");
 }
 async function createMobileAdmin(e){
@@ -39,7 +39,7 @@ async function createMobileAdmin(e){
 function editMobileAdmin(id){
  const u=mobileAdminUsers.find(x=>Number(x.id)===Number(id));if(!u)return;
  $("detailTitle").textContent="Учётная запись";
- $("detailBody").innerHTML='<form onsubmit="saveMobileAdmin(event,'+Number(id)+')"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80" value="'+esc(u.displayName)+'"></label><label class="field">Логин<input value="'+esc(u.username)+'" disabled></label><label class="field">Роль<select name="role">'+["admin","manager","operator","analyst"].map(r=>'<option value="'+r+'" '+(u.role===r?"selected":"")+'>'+mobileRoleNames[r]+'</option>').join("")+'</select></label><label class="field">Новый пароль (необязательно, минимум 12 символов)<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password"></label><button class="btn block" type="submit">Сохранить</button></form>';
+ $("detailBody").innerHTML='<form onsubmit="saveMobileAdmin(event,'+Number(id)+')"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80" value="'+esc(u.displayName)+'"></label><label class="field">Логин<input value="'+esc(u.username)+'" disabled></label><label class="field">Роль<select name="role">'+["admin","manager","operator","analyst"].map(r=>'<option value="'+r+'" '+(u.role===r?"selected":"")+'>'+mobileRoleNames[r]+'</option>').join("")+'</select></label><label class="field">Новый пароль (необязательно)<input name="password" type="password" autocomplete="new-password"></label><button class="btn block" type="submit">Сохранить</button></form>';
  $("detailWrap").classList.add("open");
 }
 async function saveMobileAdmin(e,id){

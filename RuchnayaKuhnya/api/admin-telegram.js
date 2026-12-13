@@ -11,7 +11,7 @@ async function telegram(token, methodName, payload={}) {
 }
 export default async function handler(req,res){
  if(!method(req,res,["GET","POST","PUT","PATCH","DELETE"]))return;
- const actor=await requirePermission(req,res,"settings:read");if(!actor)return;
+ const actor=await requirePermission(req,res,"settings:read");if(!actor)return;if(!["owner","admin"].includes(actor.role))return json(res,403,{error:"Подключать Telegram-бота может только владелец или администратор."});
  try{
   const sql=db();
   if(req.method==="GET"){

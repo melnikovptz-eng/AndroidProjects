@@ -59,6 +59,10 @@
  .checkoutBtn{grid-column:2;grid-row:2;justify-self:end;align-self:center;padding:12px 16px;min-height:46px;font-size:13px}
  .clearCartBtn{display:none}
  .cartModalPanel{max-height:calc(100dvh - 24px)}
+ .cartModalFoot{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-items:stretch}
+ .cartModalFoot>strong{white-space:nowrap;font-size:15px}
+ .cartModalFoot .cartModalActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+ .cartModalFoot button{white-space:nowrap;padding:10px 8px;font-size:13px}
  .cartModalBody{min-height:100px}
  .buildInfoFooter{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }

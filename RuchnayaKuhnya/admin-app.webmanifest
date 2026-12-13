@@ -1,0 +1,18 @@
+{
+  "name": "Ручная кухня Елены — администратор",
+  "short_name": "Кухня",
+  "start_url": "/admin-app.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f5f8",
+  "theme_color": "#211b35",
+  "icons": [
+    {
+      "src": "/assets/admin-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

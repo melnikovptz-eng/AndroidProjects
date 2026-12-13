@@ -21,3 +21,6 @@ CREATE TABLE IF NOT EXISTS order_status_history (
 );
 CREATE INDEX IF NOT EXISTS order_status_history_order_idx ON order_status_history(order_id,created_at DESC);
 CREATE INDEX IF NOT EXISTS orders_active_dispatch_idx ON orders(status,created_at DESC);
+
+ALTER TABLE store_payment_settings ADD COLUMN IF NOT EXISTS yandex_delivery_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE store_payment_settings ADD COLUMN IF NOT EXISTS yandex_delivery_token_enc TEXT;

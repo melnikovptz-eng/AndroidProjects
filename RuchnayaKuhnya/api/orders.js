@@ -23,8 +23,8 @@ export default async function handler(req,res){
    const requestedAction=String(req.query?.action||"");
    if(requestedAction==="checkout-profile"){
     const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
-    const latest=await sql`SELECT customer_name AS name,phone,address,delivery_entrance AS "entrance",delivery_intercom AS "intercom",delivery_floor AS "floor",delivery_apartment AS "apartment" FROM orders
-      WHERE customer_user_id=${userId} ORDER BY created_at DESC LIMIT 1`;
+    const saved=await sql`SELECT customer_name AS name,phone,address,delivery_entrance AS "entrance",delivery_intercom AS "intercom",delivery_floor AS "floor",delivery_apartment AS "apartment" FROM customer_delivery_profiles WHERE customer_user_id=${userId} LIMIT 1`;
+    const latest=saved.length?saved:await sql`SELECT customer_name AS name,phone,address,delivery_entrance AS "entrance",delivery_intercom AS "intercom",delivery_floor AS "floor",delivery_apartment AS "apartment" FROM orders WHERE customer_user_id=${userId} ORDER BY created_at DESC LIMIT 1`;
     const addresses=await sql`SELECT address,MAX(created_at) AS "lastUsed" FROM orders
       WHERE customer_user_id=${userId} AND NULLIF(TRIM(address),'') IS NOT NULL
       GROUP BY address ORDER BY MAX(created_at) DESC LIMIT 30`;
@@ -56,6 +56,12 @@ export default async function handler(req,res){
       AND (${q}='' OR o.customer_name ILIKE '%'||${q}||'%' OR o.phone ILIKE '%'||${q}||'%' OR o.id::text=${q})
     GROUP BY o.id ORDER BY o.created_at DESC LIMIT 300`;
    return json(res,200,{orders:rows});
+  }
+  if(req.method==="POST" && req.query?.action==="checkout-profile"){
+   const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
+   const p=req.body||{};
+   await sql`INSERT INTO customer_delivery_profiles(customer_user_id,customer_name,phone,address,delivery_entrance,delivery_intercom,delivery_floor,delivery_apartment,updated_at) VALUES(${String(p.name||"").trim().slice(0,120)},${userId},${String(p.phone||"").trim().slice(0,40)},${String(p.address||"").trim().slice(0,500)},${String(p.entrance||"").trim().slice(0,100)},${String(p.intercom||"").trim().slice(0,100)},${String(p.floor||"").trim().slice(0,30)},${String(p.apartment||"").trim().slice(0,30)},NOW()) ON CONFLICT(customer_user_id) DO UPDATE SET customer_name=EXCLUDED.customer_name,phone=EXCLUDED.phone,address=EXCLUDED.address,delivery_entrance=EXCLUDED.delivery_entrance,delivery_intercom=EXCLUDED.delivery_intercom,delivery_floor=EXCLUDED.delivery_floor,delivery_apartment=EXCLUDED.delivery_apartment,updated_at=NOW()`;
+   return json(res,200,{ok:true});
   }
   if(req.method==="PATCH"){
    const actor=await requirePermission(req,res,"orders:manage");if(!actor)return;

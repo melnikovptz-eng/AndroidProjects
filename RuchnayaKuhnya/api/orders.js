@@ -102,13 +102,16 @@ export default async function handler(req,res){
    try{
     const tg=await sql`SELECT o.telegram_chat_id AS "chatId",s.token_enc AS "tokenEnc",s.enabled FROM orders o CROSS JOIN telegram_bot_settings s WHERE o.id=${Number(id)} AND s.id=1 LIMIT 1`;
     const item=tg[0];
-    if(item?.chatId&&item.enabled&&item.tokenEnc){
+    if(item?.chatId&&item.tokenEnc){
      const sent=await sql`SELECT id FROM telegram_notification_log WHERE order_id=${Number(id)} AND status=${status} AND chat_id=${item.chatId} LIMIT 1`;
      if(!sent.length){
       const token=openSecret(item.tokenEnc);
       const labels={awaiting_confirmation:"Ожидает подтверждения",confirmed:"Подтверждён",preparing:"Готовится",ready:"Готов",searching_courier:"Ищем курьера",courier_assigned:"Курьер назначен",courier_picked_up:"Курьер забрал заказ",delivering:"Курьер в пути",completed:"Доставлен",cancelled:"Отменён"};
-      const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.chatId,text:"📦 <b>Заказ №"+Number(id)+"</b>\nНовый статус: <b>"+(labels[status]||status)+"</b>"+(note?"\nКомментарий: "+note:""),parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});
-      const result=await response.json().catch(()=>({}));
+      const safeNote=String(note||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const caption="📦 <b>Заказ №"+Number(id)+"</b>\nНовый статус: <b>"+(labels[status]||status)+"</b>"+(safeNote?"\nКомментарий: "+safeNote:"");
+      let response=await fetch("https://api.telegram.org/bot"+token+"/sendPhoto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.chatId,photo:"https://ruchnaya-kuhnya.vercel.app/assets/food/pork_beef.jpg",caption,parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});
+      let result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.ok){response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.chatId,text:caption,parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});result=await response.json().catch(()=>({}));}
       if(response.ok&&result.ok)await sql`INSERT INTO telegram_notification_log(order_id,status,chat_id) VALUES(${Number(id)},${status},${item.chatId}) ON CONFLICT DO NOTHING`;
      }
     }

@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 import { db,json,method } from "../lib/db.js";
 import { requirePermission } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";

@@ -23,7 +23,7 @@ export default async function handler(req,res){
    const requestedAction=String(req.query?.action||"");
    if(requestedAction==="checkout-profile"){
     const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
-    const latest=await sql`SELECT customer_name AS name,phone FROM orders
+    const latest=await sql`SELECT customer_name AS name,phone,address,delivery_entrance AS "entrance",delivery_intercom AS "intercom",delivery_floor AS "floor",delivery_apartment AS "apartment" FROM orders
       WHERE customer_user_id=${userId} ORDER BY created_at DESC LIMIT 1`;
     const addresses=await sql`SELECT address,MAX(created_at) AS "lastUsed" FROM orders
       WHERE customer_user_id=${userId} AND NULLIF(TRIM(address),'') IS NOT NULL
@@ -133,8 +133,8 @@ export default async function handler(req,res){
   const customerUserId=await optionalCustomerId(req);
   stage="insert-order-and-items";
   const created=await sql`WITH new_order AS (
-   INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total,customer_user_id)
-   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId}) RETURNING id
+   INSERT INTO orders(customer_name,phone,address,delivery_entrance,delivery_intercom,delivery_floor,delivery_apartment,comment,goods_total,delivery_total,total,customer_user_id)
+   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.entrance||"").trim().slice(0,100)},${String(body.intercom||"").trim().slice(0,100)},${String(body.floor||"").trim().slice(0,30)},${String(body.apartment||"").trim().slice(0,30)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId}) RETURNING id
   ),inserted_items AS (
    INSERT INTO order_items(order_id,product_id,product_name,quantity,unit,unit_price,line_total)
    SELECT n.id,i.product_id,i.name,i.quantity,i.unit,i.unit_price,i.line_total FROM new_order n

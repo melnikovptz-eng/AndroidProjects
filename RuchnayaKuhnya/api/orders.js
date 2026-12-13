@@ -146,9 +146,12 @@ export default async function handler(req,res){
    SELECT n.id,i.product_id,i.name,i.quantity,i.unit,i.unit_price,i.line_total FROM new_order n
    CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalized.map(x=>({product_id:x.productId,name:x.name,quantity:x.quantity,unit:x.unit,unit_price:x.unitPrice,line_total:x.lineTotal})))}::jsonb) AS i(product_id bigint,name text,quantity numeric,unit text,unit_price integer,line_total integer)
    RETURNING id
+  ),status_event AS (
+   INSERT INTO order_status_history(order_id,status,note)
+   SELECT n.id,${"awaiting_confirmation"},${"Заказ оформлен"} FROM new_order n
+   RETURNING id
   ) SELECT n.id FROM new_order n`;
   const orderNumber=String(created[0].id);
-  await sql`INSERT INTO order_status_history(order_id,status,note) VALUES(${Number(orderNumber)},${"awaiting_confirmation"},${"Заказ оформлен"})`;
   stage="read-sms-settings";
   const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;
   const smsConfig=smsConfigRows[0]||{};

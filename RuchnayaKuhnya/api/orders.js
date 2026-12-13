@@ -14,8 +14,10 @@ async function optionalCustomerId(req) {
 }
 const ORDER_STATUSES=["awaiting_confirmation","confirmed","preparing","ready","searching_courier","courier_assigned","courier_picked_up","delivering","completed","cancelled"];
 export default async function handler(req,res){
+ let stage="request";
  if(!method(req,res,["GET","POST","PATCH"]))return;
  try{
+  stage="database-connect";
   const sql=db();
   if(req.method==="GET"){
    const requestedAction=String(req.query?.action||"");
@@ -87,7 +89,8 @@ export default async function handler(req,res){
    const note=String(req.body?.note||"").trim().slice(0,500);
    const rows=await sql`UPDATE orders SET status=${status},status_updated_at=NOW(),prep_started_at=CASE WHEN ${status}='preparing' THEN COALESCE(prep_started_at,NOW()) ELSE prep_started_at END,updated_at=NOW() WHERE id=${Number(id)} RETURNING id,status`;
    if(!rows.length)return json(res,404,{error:"Заказ не найден"});
-   await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${Number(id)},${status},${note},${actor.id})`;
+   stage="write-order-history";
+  await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${Number(id)},${status},${note},${actor.id})`;
    await audit(actor,"order_status_changed","order",id,{status,note});
    return json(res,200,{ok:true,status:rows[0].status});
   }
@@ -117,15 +120,18 @@ export default async function handler(req,res){
   }
   const body=req.body||{};
   if(!body.name||!body.phone||!body.address||!Array.isArray(body.items)||!body.items.length||body.items.length>80)return json(res,400,{error:"Заполните контакты и добавьте товары"});
+  stage="validate-and-load-products";
   const requested=body.items.map(item=>({productId:Number.isSafeInteger(Number(item.productId))?Number(item.productId):null,name:String(item.name||"").trim().slice(0,180),quantity:Number(item.weightGrams)>0?Number(item.weightGrams)/1000:Number(item.quantity)}));
   if(requested.some(item=>(!item.productId&&!item.name)||!Number.isFinite(item.quantity)||item.quantity<=0||item.quantity>100))return json(res,400,{error:"Проверьте товары и количество"});
   const ids=requested.map(x=>x.productId).filter(Boolean),names=requested.map(x=>x.name).filter(Boolean);
   const catalog=await sql`SELECT id,name,price_rub,unit FROM products WHERE active=TRUE AND (id=ANY(${ids.length?ids:[0]}::bigint[]) OR name=ANY(${names.length?names:[""]}::text[]))`;
   const byId=new Map(catalog.map(p=>[Number(p.id),p])),byName=new Map(catalog.map(p=>[p.name,p]));
+  stage="normalize-order-items";
   const normalized=requested.map(item=>{const p=(item.productId&&byId.get(item.productId))||byName.get(item.name);if(!p)throw new Error("PRODUCT_NOT_FOUND");return{productId:Number(p.id),name:p.name,quantity:item.quantity,unit:p.unit,unitPrice:Number(p.price_rub),lineTotal:Math.round(Number(p.price_rub)*item.quantity)}});
   const goodsTotal=normalized.reduce((s,x)=>s+x.lineTotal,0);
   const deliveryRaw=Number(body.deliveryTotal??body.delivery??0),deliveryTotal=Number.isFinite(deliveryRaw)?Math.max(0,Math.min(50000,Math.round(deliveryRaw))):0;
   const customerUserId=await optionalCustomerId(req);
+  stage="insert-order-and-items";
   const created=await sql`WITH new_order AS (
    INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total,customer_user_id)
    VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId}) RETURNING id
@@ -137,9 +143,11 @@ export default async function handler(req,res){
   ) SELECT n.id FROM new_order n`;
   const orderNumber=String(created[0].id);
   await sql`INSERT INTO order_status_history(order_id,status,note) VALUES(${Number(orderNumber)},${"awaiting_confirmation"},${"Заказ оформлен"})`;
+  stage="read-sms-settings";
   const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;
   const smsConfig=smsConfigRows[0]||{};
+  stage="send-order-notification";
   const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))},smsConfig);
   return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification:sms.status});
- }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});console.error("orders API",error);return json(res,500,{error:"Не удалось сохранить заказ"})}
+ }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});const diagnosticId=`ord-${Date.now().toString(36)}`;console.error("orders API failure",{diagnosticId,stage,message:error?.message,stack:error?.stack});return json(res,500,{error:"Не удалось сохранить заказ",diagnosticId,stage})}
 }

@@ -119,7 +119,7 @@ const fallback=[
 ];
 let data=[],cart=(()=>{try{const saved=JSON.parse(localStorage.getItem('rk_cart_v1')||'{}');return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:{}}catch{return {}}})(),selectedId=null,quotedDelivery=null,galleryIndex=0,liveReady=false,accountSession=null,accountSyncTimer=null,accountMode="signup";
 const sessionKey='rk_visitor_session';let visitorSession=localStorage.getItem(sessionKey);if(!visitorSession){visitorSession=crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2);localStorage.setItem(sessionKey,visitorSession)}
-function clearCart(){if(!Object.keys(cart).length)return;if(!confirm('Очистить всю корзину?'))return;cart={};try{localStorage.removeItem('rk_cart_v1')}catch{}quotedDelivery=null;renderProducts();$('submitActions').classList.add('hidden');$('deliveryPrice').textContent='рассчитаем после ввода адреса';$('deliveryStatus').textContent='Корзина очищена. Добавьте товары заново.';syncLiveCart();if(accountSession)queueAccountCartSync();}
+function clearCart(){if(!Object.keys(cart).length)return;cart={};try{localStorage.removeItem('rk_cart_v1')}catch{}quotedDelivery=null;renderProducts();$('submitActions').classList.add('hidden');$('deliveryPrice').textContent='рассчитаем после ввода адреса';$('deliveryStatus').textContent='Корзина очищена. Добавьте товары заново.';syncLiveCart();if(accountSession)queueAccountCartSync();}
 function removeCartItem(id){id=String(id);if(!Object.prototype.hasOwnProperty.call(cart,id))return;delete cart[id];try{localStorage.setItem('rk_cart_v1',JSON.stringify(cart))}catch{}quotedDelivery=null;$('submitActions').classList.add('hidden');$('deliveryPrice').textContent='рассчитаем после ввода адреса';renderProducts();}
 function openCart(){$('cartModal').classList.add('open');renderCart();}
 function closeCart(){$('cartModal').classList.remove('open');}
@@ -236,4 +236,18 @@ const auth=createAuthClient(new URL('/auth', location.origin).toString());
 window.rkAuth=auth;
 handlePasswordResetLink();
 try{const result=await auth.getSession();window.rkAuthSession(result?.data||null)}catch(error){console.warn('Neon Auth unavailable',error)}
-</script><footer class="buildInfoFooter">Последняя сборка сайта запущена: <time datetime="2026-12-13T03:04:36.812Z">13.12.2026, 06:04:36 (МСК)</time></footer></body></html>
+</script><footer class="buildInfoFooter">Последняя сборка сайта запущена: <time datetime="2026-12-13T03:04:36.812Z">13.12.2026, 06:04:36 (МСК)</time></footer><script>
+(async function updateBuildStamp(){
+ const el=document.querySelector('.buildInfoFooter time');
+ if(!el)return;
+ let stamp=new Date(document.lastModified);
+ try{
+  const response=await fetch(location.pathname+location.search,{method:'HEAD',cache:'no-store'});
+  const header=response.headers.get('last-modified');
+  if(header){const candidate=new Date(header);if(!Number.isNaN(candidate.getTime()))stamp=candidate;}
+ }catch{}
+ if(Number.isNaN(stamp.getTime()))return;
+ el.dateTime=stamp.toISOString();
+ el.textContent=stamp.toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' (МСК)';
+})();
+</script></body></html>

@@ -183,6 +183,10 @@ async function submitOrder(){
  const name=$('customerName').value.trim(),phone=$('customerPhone').value.trim(),address=$('customerAddress').value.trim();
  if(!name||!phone||!address){alert('Укажите имя, телефон и адрес доставки.');return}
  const order={name,phone,address,entrance:$('deliveryEntrance').value.trim(),intercom:$('deliveryIntercom').value.trim(),floor:$('deliveryFloor').value.trim(),apartment:$('deliveryApartment').value.trim(),comment:[$('customerComment').value.trim(),[['Подъезд',$('deliveryEntrance').value],['Домофон',$('deliveryIntercom').value],['Этаж',$('deliveryFloor').value],['Квартира',$('deliveryApartment').value]].filter(x=>String(x[1]||'').trim()).map(x=>x[0]+': '+String(x[1]).trim()).join('; ')].filter(Boolean).join(' | '),items:items.map(p=>({productId:Number.isSafeInteger(Number(p.id))?Number(p.id):null,name:p.name,quantity:cart[p.id]/1000,weightGrams:cart[p.id]})),goodsTotal:subtotal(),delivery:quotedDelivery.price,total:subtotal()+quotedDelivery.price,mode:'demo'};
+ const requestFingerprint=JSON.stringify({userId:accountSession?.user?.id||'',order});
+ let requestState=null;try{requestState=JSON.parse(localStorage.getItem('rk_order_request')||'null')}catch{}
+ if(!requestState||requestState.fingerprint!==requestFingerprint||!requestState.id){requestState={fingerprint:requestFingerprint,id:crypto.randomUUID()};try{localStorage.setItem('rk_order_request',JSON.stringify(requestState))}catch{}}
+ order.clientRequestId=requestState.id;
  const button=$('confirmOrderButton');orderSubmitting=true;if(button){button.disabled=true;button.textContent='Отправляем заказ…'}
  try{
   const headers={'Content-Type':'application/json'};if(accountSession){const token=await window.rkAuth.getJWTToken();if(token)headers.Authorization='Bearer '+token}
@@ -191,7 +195,7 @@ async function submitOrder(){
   if(!res.ok){const detail=result.error||raw.slice(0,500)||res.statusText||'Неизвестная ошибка';throw new Error('POST /api/orders — HTTP '+res.status+': '+detail+(result.diagnosticId?' ['+result.diagnosticId+' / '+result.stage+']':''))}
   if(!result.orderNumber)throw new Error('Сервер не подтвердил номер заказа. Ответ: '+raw.slice(0,500));
   $('checkoutForm').classList.add('hidden');$('successBox').classList.add('show');$('successBox').innerHTML='<div class="orderCreatedNotice"><b>Заказ №'+esc(result.orderNumber)+' создан!</b><br>Сумма к оплате: <b>'+money(result.total)+'</b><p>Шаг 1. Выберите один способ оплаты ниже.<br>Шаг 2. После оплаты вернитесь на сайт.<br>Шаг 3. Откройте «Мои заказы» — там будет текущий статус, оплата и доставка.</p></div><b>Как оплатить:</b><div class="actions"><button class="primary" onclick="startPayment('+Number(result.orderNumber)+',\'sbp\')">1. Перевести через СБП</button><button class="secondary" onclick="startPayment('+Number(result.orderNumber)+',\'yookassa\')">2. Оплатить онлайн</button></div><div id="paymentInstructions" class="status">Нажмите один из способов оплаты. Если выбрали СБП, переведите точную сумму по номеру телефона.</div><button class="secondary" style="width:100%;margin-top:12px" onclick="closeCheckout();openAccount();loadAccountOrders()">Посмотреть статус заказа №'+esc(result.orderNumber)+'</button>';
-  cart={};quotedDelivery=null;renderProducts();$('cartModal')?.classList.remove('open');if(accountSession)loadAccountOrders();
+  try{localStorage.removeItem('rk_order_request')}catch{};cart={};quotedDelivery=null;renderProducts();$('cartModal')?.classList.remove('open');if(accountSession)loadAccountOrders();
  }catch(e){alert(e.message||'Не удалось отправить заказ. Проверьте соединение и повторите попытку.')}
  finally{orderSubmitting=false;if(button){button.disabled=false;button.textContent='Подтвердить заказ'}}
 }

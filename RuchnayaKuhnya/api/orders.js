@@ -126,6 +126,8 @@ export default async function handler(req,res){
   }
   const body=req.body||{};
   if(!body.name||!body.phone||!body.address||!Array.isArray(body.items)||!body.items.length||body.items.length>80)return json(res,400,{error:"Заполните контакты и добавьте товары"});
+  const requestId=String(body.clientRequestId||"").trim().toLowerCase();
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId))return json(res,400,{error:"Не удалось проверить повторную отправку. Обновите страницу и повторите."});
   stage="validate-and-load-products";
   const requested=body.items.map(item=>({productId:Number.isSafeInteger(Number(item.productId))?Number(item.productId):null,name:String(item.name||"").trim().slice(0,180),quantity:Number(item.weightGrams)>0?Number(item.weightGrams)/1000:Number(item.quantity)}));
   if(requested.some(item=>(!item.productId&&!item.name)||!Number.isFinite(item.quantity)||item.quantity<=0||item.quantity>100))return json(res,400,{error:"Проверьте товары и количество"});
@@ -137,10 +139,11 @@ export default async function handler(req,res){
   const goodsTotal=normalized.reduce((s,x)=>s+x.lineTotal,0);
   const deliveryRaw=Number(body.deliveryTotal??body.delivery??0),deliveryTotal=Number.isFinite(deliveryRaw)?Math.max(0,Math.min(50000,Math.round(deliveryRaw))):0;
   const customerUserId=await optionalCustomerId(req);
+  if(!customerUserId)return json(res,401,{error:"Войдите в аккаунт, чтобы оформить заказ."});
   stage="insert-order-and-items";
   const created=await sql`WITH new_order AS (
-   INSERT INTO orders(customer_name,phone,address,delivery_entrance,delivery_intercom,delivery_floor,delivery_apartment,comment,goods_total,delivery_total,total,customer_user_id)
-   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.entrance||"").trim().slice(0,100)},${String(body.intercom||"").trim().slice(0,100)},${String(body.floor||"").trim().slice(0,30)},${String(body.apartment||"").trim().slice(0,30)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId}) RETURNING id
+   INSERT INTO orders(customer_name,phone,address,delivery_entrance,delivery_intercom,delivery_floor,delivery_apartment,comment,goods_total,delivery_total,total,customer_user_id,idempotency_key)
+   VALUES(${String(body.name).trim().slice(0,120)},${String(body.phone).trim().slice(0,40)},${String(body.address).trim().slice(0,500)},${String(body.entrance||"").trim().slice(0,100)},${String(body.intercom||"").trim().slice(0,100)},${String(body.floor||"").trim().slice(0,30)},${String(body.apartment||"").trim().slice(0,30)},${String(body.comment||"").slice(0,1000)},${goodsTotal},${deliveryTotal},${goodsTotal+deliveryTotal},${customerUserId},${requestId}) ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING RETURNING id
   ),inserted_items AS (
    INSERT INTO order_items(order_id,product_id,product_name,quantity,unit,unit_price,line_total)
    SELECT n.id,i.product_id,i.name,i.quantity,i.unit,i.unit_price,i.line_total FROM new_order n
@@ -151,6 +154,13 @@ export default async function handler(req,res){
    SELECT n.id,${"awaiting_confirmation"},${"Заказ оформлен"} FROM new_order n
    RETURNING id
   ) SELECT n.id FROM new_order n`;
+  if(!created.length){
+   const previous=await sql`SELECT id,status,payment_status AS "paymentStatus",total,customer_user_id AS "customerUserId" FROM orders WHERE idempotency_key=${requestId} LIMIT 1`;
+   if(!previous.length)throw new Error("IDEMPOTENCY_CONFLICT_NOT_FOUND");
+   const existing=previous[0];
+   if(String(existing.customerUserId||"")!==String(customerUserId))return json(res,409,{error:"Ключ запроса уже использован для другого аккаунта."});
+   return json(res,200,{orderNumber:String(existing.id),status:existing.status,paymentStatus:existing.paymentStatus,total:Number(existing.total),notification:"already_created",idempotent:true});
+  }
   const orderNumber=String(created[0].id);
   stage="read-sms-settings";
   const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;
@@ -164,6 +174,6 @@ export default async function handler(req,res){
    notification="failed";
    console.error("Order saved but SMS notification failed",{orderNumber,message:notificationError?.message});
   }
-  return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification});
+  return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification,idempotent:false});
  }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});const diagnosticId=`ord-${Date.now().toString(36)}`;console.error("orders API failure",{diagnosticId,stage,message:error?.message,stack:error?.stack});return json(res,500,{error:"Не удалось сохранить заказ",diagnosticId,stage})}
 }

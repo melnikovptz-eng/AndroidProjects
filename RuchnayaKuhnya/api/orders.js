@@ -11,7 +11,7 @@ async function optionalCustomerId(req) {
  try { const {payload}=await jwtVerify(h.slice(7),authJwks); return payload.sub?String(payload.sub):null; }
  catch { return null; }
 }
-const ORDER_STATUSES=["awaiting_confirmation","confirmed","preparing","ready","delivering","completed","cancelled"];
+const ORDER_STATUSES=["awaiting_confirmation","confirmed","preparing","ready","searching_courier","courier_assigned","courier_picked_up","delivering","completed","cancelled"];
 export default async function handler(req,res){
  if(!method(req,res,["GET","POST","PATCH"]))return;
  try{
@@ -35,12 +35,18 @@ export default async function handler(req,res){
       WHERE o.customer_user_id=${userId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100`;
     return json(res,200,{orders:mine});
    }
+   if(requestedAction==="history"){
+    const actor=await requirePermission(req,res,"orders:read");if(!actor)return;
+    const orderId=Number(req.query?.id);if(!Number.isSafeInteger(orderId)||orderId<=0)return json(res,400,{error:"Недопустимый номер заказа"});
+    const history=await sql`SELECT status,note,created_at AS "createdAt" FROM order_status_history WHERE order_id=${orderId} ORDER BY created_at ASC`;
+    return json(res,200,{history});
+   }
    const actor=await requirePermission(req,res,"orders:read");if(!actor)return;
    const status=String(req.query?.status||"all");
    const q=String(req.query?.q||"").trim().slice(0,100);
    const rows=await sql`SELECT o.id,o.customer_name AS name,o.phone,o.address,o.comment,
     o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,
-    o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",
+    o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",o.status_updated_at AS "statusUpdatedAt",o.prep_started_at AS "prepStartedAt",o.prep_minutes AS "prepMinutes",o.courier_provider AS "courierProvider",o.courier_order_id AS "courierOrderId",o.courier_name AS "courierName",o.courier_phone AS "courierPhone",o.courier_tracking_url AS "courierTrackingUrl",o.courier_status AS "courierStatus",o.courier_lat AS "courierLat",o.courier_lon AS "courierLon",
     COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
     FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
     WHERE (${status}='all' OR o.status=${status} OR (${status}='unpaid' AND o.payment_status='unpaid'))

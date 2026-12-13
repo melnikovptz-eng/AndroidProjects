@@ -2,6 +2,7 @@ import { db, json, method } from "../lib/db.js";
 import { requirePermission } from "../lib/auth.js";
 import { audit } from "../lib/audit.js";
 import { notifyNewOrderBySms } from "../lib/sms-provider.js";
+import { openSecret } from "../lib/secrets.js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 const AUTH_JWKS = new URL("https://ep-frosty-snow-bh6kccn6.neonauth.c-10.eu-central-1.aws.neon.tech/neondb/auth/.well-known/jwks.json");
 const authJwks = createRemoteJWKSet(AUTH_JWKS);
@@ -29,7 +30,7 @@ export default async function handler(req,res){
    }
    if(requestedAction==="mine"){
     const userId=await optionalCustomerId(req);if(!userId)return json(res,401,{error:"Войдите в аккаунт"});
-    const mine=await sql`SELECT o.id,o.address,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",o.status_updated_at AS "statusUpdatedAt",o.prep_started_at AS "prepStartedAt",o.prep_minutes AS "prepMinutes",o.courier_provider AS "courierProvider",o.courier_name AS "courierName",o.courier_phone AS "courierPhone",o.courier_tracking_url AS "courierTrackingUrl",o.courier_status AS "courierStatus",
+    const mine=await sql`SELECT o.id,o.address,o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",o.status_updated_at AS "statusUpdatedAt",o.prep_started_at AS "prepStartedAt",o.prep_minutes AS "prepMinutes",o.courier_provider AS "courierProvider",o.courier_name AS "courierName",o.courier_phone AS "courierPhone",o.courier_tracking_url AS "courierTrackingUrl",o.courier_status AS "courierStatus",o.courier_lat AS "courierLat",o.courier_lon AS "courierLon",
       COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
       FROM orders o LEFT JOIN order_items i ON i.order_id=o.id
       WHERE o.customer_user_id=${userId} GROUP BY o.id ORDER BY o.created_at DESC LIMIT 100`;
@@ -89,6 +90,30 @@ export default async function handler(req,res){
    await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${Number(id)},${status},${note},${actor.id})`;
    await audit(actor,"order_status_changed","order",id,{status,note});
    return json(res,200,{ok:true,status:rows[0].status});
+  }
+  if(req.method==="POST"&&req.query?.action==="yandex-tracking"){
+   const actor=await requirePermission(req,res,"orders:manage");if(!actor)return;
+   const orderId=Number(req.body?.id);if(!Number.isSafeInteger(orderId)||orderId<=0)return json(res,400,{error:"Недопустимый номер заказа"});
+   const rows=await sql`SELECT courier_order_id AS "claimId" FROM orders WHERE id=${orderId} LIMIT 1`;
+   if(!rows.length)return json(res,404,{error:"Заказ не найден"});
+   const claimId=String(rows[0].claimId||"").trim();
+   if(!/^[a-zA-Z0-9_-]{32,64}$/.test(claimId))return json(res,400,{error:"Укажите действительный ID заявки Яндекс Доставки (32–64 символа)."});
+   const cfg=(await sql`SELECT yandex_delivery_enabled AS enabled,yandex_delivery_token_enc AS "tokenEnc" FROM store_payment_settings WHERE id=1`)[0];
+   if(!cfg?.enabled||!cfg?.tokenEnc)return json(res,400,{error:"Сначала включите Яндекс Доставку и сохраните OAuth-токен в настройках."});
+   const token=openSecret(cfg.tokenEnc);
+   const endpoint="https://b2b.taxi.yandex.net/b2b/cargo/integration/v2/claims/performer-position?claim_id="+encodeURIComponent(claimId);
+   const response=await fetch(endpoint,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},signal:AbortSignal.timeout(10000)});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok){
+    const message=response.status===401?"Яндекс отклонил токен. Проверьте OAuth-токен.":response.status===404?"Заявка не найдена или курьер ещё не назначен.":response.status===409?"Курьер пока не назначен или заявка неактивна.":"Яндекс Доставка вернула ошибку ("+response.status+").";
+    return json(res,502,{error:message,providerCode:data.code||null});
+   }
+   const point=(data.route_points||[]).find(p=>p.type==="destination"&&p.sharing_link)||(data.route_points||[]).find(p=>p.sharing_link);
+   const trackingUrl=point?.sharing_link||null,lat=Number(data.position?.lat),lon=Number(data.position?.lon);
+   const hasPosition=Number.isFinite(lat)&&Number.isFinite(lon)&&lat>=-90&&lat<=90&&lon>=-180&&lon<=180;
+   await sql`UPDATE orders SET courier_provider='yandex',courier_tracking_url=COALESCE(${trackingUrl},courier_tracking_url),courier_lat=${hasPosition?lat:null},courier_lon=${hasPosition?lon:null},courier_status=CASE WHEN ${hasPosition} THEN 'Координаты получены' ELSE courier_status END,updated_at=NOW() WHERE id=${orderId}`;
+   await audit(actor,"yandex_courier_tracking_refreshed","order",orderId,{trackingLinkReceived:!!trackingUrl,positionReceived:hasPosition});
+   return json(res,200,{ok:true,trackingUrl,position:hasPosition?{lat,lon,timestamp:data.position.timestamp||null,speed:data.position.speed||null,direction:data.position.direction||null}:null});
   }
   const body=req.body||{};
   if(!body.name||!body.phone||!body.address||!Array.isArray(body.items)||!body.items.length||body.items.length>80)return json(res,400,{error:"Заполните контакты и добавьте товары"});

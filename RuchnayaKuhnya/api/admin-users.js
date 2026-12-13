@@ -21,7 +21,7 @@ export default async function handler(req, res) {
       const role = String(req.body?.role || "operator");
       if (!/^[a-z0-9._-]{3,40}$/.test(username)) return json(res, 400, { error: "Логин: 3–40 символов, латиница, цифры, точка, дефис или подчёркивание." });
       if (displayName.length < 2 || displayName.length > 80) return json(res, 400, { error: "Укажите имя администратора (2–80 символов)." });
-      if (!password.length || password.length > 200) return json(res, 400, { error: "Введите пароль длиной от 1 до 200 символов." });
+      if (password.length < 12 || password.length > 200) return json(res, 400, { error: "Пароль должен содержать от 12 до 200 символов." });
       if (!ROLES.includes(role)) return json(res, 400, { error: "Недопустимая роль." });
       const hash = hashPassword(password);
       const rows = await sql`INSERT INTO admin_users(username,display_name,password_hash,role)
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
     if (target.role === "owner") {
       if (req.method !== "PATCH" || Number(target.id) !== Number(actor.id)) return json(res, 403, { error: "Учётную запись владельца может менять только сам владелец." });
       const password = String(req.body?.password || "");
-      if (!password.length || password.length > 200) return json(res, 400, { error: "Введите пароль длиной от 1 до 200 символов." });
+      if (password.length < 12 || password.length > 200) return json(res, 400, { error: "Пароль должен содержать от 12 до 200 символов." });
       const updated = await sql`UPDATE admin_users SET password_hash=${hashPassword(password)},token_version=token_version+1,updated_at=NOW()
         WHERE id=${id} RETURNING id,username,display_name,role,token_version`;
       issueSession(res, updated[0]);
@@ -56,7 +56,7 @@ export default async function handler(req, res) {
     const displayName = req.body?.displayName == null ? null : String(req.body.displayName).trim().slice(0,80);
     const password = String(req.body?.password || "");
     if (!ROLES.includes(role)) return json(res, 400, { error: "Недопустимая роль." });
-    if (password && password.length > 200) return json(res, 400, { error: "Пароль не должен превышать 200 символов." });
+    if (password && (password.length < 12 || password.length > 200)) return json(res, 400, { error: "Пароль должен содержать от 12 до 200 символов." });
     const passwordHash = password ? hashPassword(password) : null;
     const rows = await sql`UPDATE admin_users SET role=${role}, active=${active},
       display_name=COALESCE(${displayName},display_name),

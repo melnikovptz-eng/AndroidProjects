@@ -13,7 +13,7 @@
 
 ## Глубокая инвентаризация — 13.12.2026
 
-Проверено по текущему production commit `357f9e3bfdea1df2c384cab91e714038dd9f3ff8`, исходникам ветки, ответам production API и схеме Neon. Production не изменялся; исправления внесены только в `ruchnaya-kuhnya-staging` и должны пройти preview-проверку перед выпуском.
+Проверено по текущему production commit `357f9e3bfdea1df2c384cab91e714038dd9f3ff8`, исходникам ветки, ответам production API и схеме Neon. Production не изменялся; исправления внесены только в `ruchnaya-kuhnya-staging`. В preview удалён только принудительный редирект на production, чтобы можно было проверять верстку; авторизация на preview не считается тестируемой.
 
 ### Подтверждённое состояние
 - Production deployment: `dpl_Dt49o4jyfGqhvHgSHv5ETMJaSVzx`, состояние READY, alias `ruchnaya-kuhnya.vercel.app`.

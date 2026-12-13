@@ -108,7 +108,7 @@ async function processMessage(sql,token,settings,m){
    if(!lines.length){await say(token,chat,"Товары изменились. Соберите корзину заново.",{reply_markup:kb()});return}
    const deliveryTotal=address==="Самовывоз"?0:390;const finalTotal=total+deliveryTotal;
    await saveSession(sql,chat,user,{state:{step:"confirm",address}});
-   await say(token,chat,"<b>Проверьте заказ перед отправкой</b>\n"+lines.join("\n")+"\n\nИмя: "+String(s.name||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/</g,"&lt;")+"\nТелефон: "+String(s.phone||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nПолучение: "+address+"\nДоставка: "+deliveryTotal.toLocaleString("ru-RU")+" ₽\nИтого: <b>"+finalTotal.toLocaleString("ru-RU")+" ₽</b>",{reply_markup:{inline_keyboard:[[{text:"✅ Подтвердить заказ",callback_data:"place-order"},{text:"↩ Отмена",callback_data:"cancel-order"}]]}});return;
+   await say(token,chat,"<b>Проверьте заказ перед отправкой</b>\n"+lines.join("\n")+"\n\nИмя: "+String(s.name||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nТелефон: "+String(s.phone||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nПолучение: "+address+"\nДоставка: "+deliveryTotal.toLocaleString("ru-RU")+" ₽\nИтого: <b>"+finalTotal.toLocaleString("ru-RU")+" ₽</b>",{reply_markup:{inline_keyboard:[[{text:"✅ Подтвердить заказ",callback_data:"place-order"},{text:"↩ Отмена",callback_data:"cancel-order"}]]}});return;
   }
  }
  if(text==="/catalog"){await processCallback(sql,token,settings,{id:"catalog",message:m});return}

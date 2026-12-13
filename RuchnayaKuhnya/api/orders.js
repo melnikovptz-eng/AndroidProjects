@@ -153,7 +153,14 @@ export default async function handler(req,res){
   const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;
   const smsConfig=smsConfigRows[0]||{};
   stage="send-order-notification";
-  const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))},smsConfig);
-  return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification:sms.status});
+  let notification="disabled";
+  try {
+   const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))},smsConfig);
+   notification=sms?.status||"sent";
+  } catch(notificationError) {
+   notification="failed";
+   console.error("Order saved but SMS notification failed",{orderNumber,message:notificationError?.message});
+  }
+  return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification});
  }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});const diagnosticId=`ord-${Date.now().toString(36)}`;console.error("orders API failure",{diagnosticId,stage,message:error?.message,stack:error?.stack});return json(res,500,{error:"Не удалось сохранить заказ",diagnosticId,stage})}
 }

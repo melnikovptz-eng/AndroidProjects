@@ -11,9 +11,42 @@
 .modal{display:none;position:fixed;inset:0;background:#17201899;z-index:30;padding:18px;overflow:auto}.modal.open{display:flex;align-items:center;justify-content:center}.panel{background:#fff;border-radius:22px;padding:22px;width:min(100%,560px);box-shadow:0 18px 60px #0003}.panel h2{margin:0 0 7px}.field{display:block;margin:12px 0;font-size:13px;font-weight:800}.field input,.field textarea{display:block;width:100%;padding:12px;border:1px solid #d8ddd6;border-radius:11px;margin-top:6px;font:inherit}.field textarea{min-height:72px;resize:vertical}.summary{background:#f6f7f4;padding:12px;border-radius:12px;margin:14px 0;font-size:13px;line-height:1.6;white-space:pre-line}.delivery{border:1px solid #dfe8dc;border-radius:12px;padding:12px;margin:12px 0}.delivery strong{color:var(--green)}.actions{display:flex;gap:10px;margin-top:14px}.actions button{flex:1;padding:13px;border:0;border-radius:11px;font-weight:850}.secondary{background:#eef0ec}.primary{background:var(--green);color:white}.status{font-size:12px;color:#667066;margin-top:9px;line-height:1.45}.success{display:none;background:#eef8ed;border:1px solid #cce5c8;padding:14px;border-radius:12px;margin-top:12px}.success.show{display:block}.hidden{display:none!important}.empty{color:var(--muted);font-size:13px;padding:16px;text-align:center}
 @media(max-width:850px){.shop{grid-template-columns:1fr;gap:18px;margin-top:10px}.gallery{position:static}.hero{height:55vw;min-height:240px;max-height:380px}.thumbs button{height:75px}.details h1{font-size:35px}.subtitle{font-size:16px;margin-bottom:12px}.sectiontitle{font-size:18px}.productrow{grid-template-columns:minmax(0,1fr) 125px;gap:6px}.productmain{min-height:76px;padding:6px;gap:7px}.productmain.selected{padding:5px}.productmain img{width:50px;height:52px}.producttext b{font-size:12px}.producttext small{font-size:10px}.productprice{font-size:11px}.quantity{padding:4px}.quantity button{width:28px;height:28px;font-size:18px}.quantity strong{font-size:11px}.addBtn{font-size:15px;padding:14px}.cartbar{grid-template-columns:minmax(0,1fr) auto auto;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom))}.cartitems{grid-column:1/-1;height:45px}.clearCartBtn{padding:10px 11px;font-size:11px}.cartitem{min-width:175px}.cartitem img{width:36px;height:36px}.totalbox b{font-size:18px}.checkoutBtn{padding:12px 17px;font-size:13px}.benefits{gap:10px;font-size:10px}}
 @media(max-width:390px){.top{padding:0 12px}.logo{font-size:14px}.crumb{font-size:11px}.shop{padding:0 11px}.productrow{grid-template-columns:minmax(0,1fr) 108px}.productmain img{width:43px}.quantity strong{font-size:10px}.quantity button{width:26px;height:26px}.checkoutBtn{padding:11px 12px}}
- .order-history{display:grid;gap:5px;padding:12px;margin:10px 0;border:1px solid #e6e2dc;border-radius:12px;background:#fff}.order-history span,.order-history small{font-size:13px;color:#68635d}.order-history strong{font-size:17px}.buildInfoFooter{padding:18px 16px 110px;text-align:center;color:#777;font-size:12px;background:#faf9f6}.buildInfoFooter time{font-weight:700;color:#555}</style></head>
+ .order-history{display:grid;gap:5px;padding:12px;margin:10px 0;border:1px solid #e6e2dc;border-radius:12px;background:#fff}.order-history span,.order-history small{font-size:13px;color:#68635d}.order-history strong{font-size:17px}.buildInfoFooter{padding:18px 16px 110px;text-align:center;color:#777;font-size:12px;background:#faf9f6}.buildInfoFooter time{font-weight:700;color:#555}
+/* Mobile layout corrections: keep the sticky cart compact and never cover product controls. */
+@media(max-width:850px){
+ body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ .top{min-height:64px;height:auto;padding:8px 14px;gap:8px}
+ .logo{font-size:15px;line-height:1.15;gap:7px;min-width:0;max-width:48%;flex:1 1 auto}
+ .logoMark{width:32px;height:32px;flex:0 0 32px}
+ .topright{gap:8px;flex:0 0 auto}
+ .cartlink{font-size:13px;padding:6px 2px;white-space:nowrap}
+ .hamb{font-size:23px;padding:4px}
+ .shop{margin-bottom:20px;padding-bottom:12px}
+ .cartbar{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:10px 14px calc(10px + env(safe-area-inset-bottom));min-height:76px}
+ .cartitems{display:none!important}
+ .clearCartBtn{display:none}
+ .totalbox{grid-column:1;grid-row:1;min-width:0}
+ .totalbox small{font-size:11px}
+ .totalbox b{font-size:21px}
+ .checkoutBtn{grid-column:2;grid-row:1;padding:13px 18px;font-size:14px;min-height:48px}
+ .buildInfoFooter{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+}
+@media(max-width:520px){
+ .cartLabel{display:none}
+ .logo{font-size:14px;max-width:52%}
+ .topright{gap:6px}
+ .cartlink{font-size:15px}
+ .crumb{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
+@media(max-width:390px){
+ .top{padding-left:10px;padding-right:10px}
+ .logo{font-size:13px}
+ .checkoutBtn{padding:12px 13px;font-size:12px}
+ .totalbox b{font-size:19px}
+}
+</style></head>
 <body>
-<header class="top"><div class="logo"><span class="logoMark">♨</span>Ручная кухня Елены</div><div class="topright"><button class="cartlink" id="accountButton" onclick="openAccount()">Войти</button><button class="cartlink" type="button" onclick="openCart()">🛒 Корзина <span id="cartCount" class="cartcount">0</span></button><button class="hamb" aria-label="Меню">☰</button></div></header>
+<header class="top"><div class="logo"><span class="logoMark">♨</span>Ручная кухня Елены</div><div class="topright"><button class="cartlink" id="accountButton" onclick="openAccount()">Войти</button><button class="cartlink" type="button" onclick="openCart()" aria-label="Открыть корзину">🛒 <span class="cartLabel">Корзина</span> <span id="cartCount" class="cartcount">0</span></button><button class="hamb" aria-label="Меню">☰</button></div></header>
 <div class="crumb">⌂　Главная　›　Каталог　›　<b>Голубцы</b></div>
 <main class="shop">
 <section class="gallery"><div class="heroWrap"><img id="hero" class="hero" src="assets/food/pork_beef.jpg" alt="Домашние голубцы"><button class="galleryArrow left" onclick="moveGallery(-1)">‹</button><button class="galleryArrow right" onclick="moveGallery(1)">›</button></div><div class="thumbs" id="thumbs"></div><div class="benefits"><span><i>♧</i> Натуральные ингредиенты</span><span><i>♙</i> Домашний рецепт</span><span><i>♡</i> Приготовлено с любовью</span></div></section>

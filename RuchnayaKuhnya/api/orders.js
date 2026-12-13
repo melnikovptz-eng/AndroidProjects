@@ -88,6 +88,7 @@ export default async function handler(req,res){
    RETURNING id
   ) SELECT n.id FROM new_order n`;
   const orderNumber=String(created[0].id);
+  await sql`INSERT INTO order_status_history(order_id,status,note) VALUES(${Number(orderNumber)},${"awaiting_confirmation"},${"Заказ оформлен"})`;
   const smsConfigRows=await sql`SELECT sms_enabled AS enabled,sms_provider_api_url AS "apiUrl",sms_provider_token_enc AS "tokenEnc",sms_to AS recipient,sms_sender AS sender FROM store_payment_settings WHERE id=1`;
   const smsConfig=smsConfigRows[0]||{};
   const sms=await notifyNewOrderBySms({orderNumber,name:String(body.name).trim(),phone:String(body.phone).trim(),address:String(body.address).trim(),comment:String(body.comment||"").trim(),total:goodsTotal+deliveryTotal,items:normalized.map(x=>({name:x.name,quantity:x.quantity,unit:x.unit}))},smsConfig);

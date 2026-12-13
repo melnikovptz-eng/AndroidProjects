@@ -15,7 +15,44 @@ function hideLogin(){ $("login").classList.remove("open"); }
 async function checkSession(){try{const d=await api("/api/admin-login");if(d.authenticated){admin=d.admin;hideLogin();$("adminName").textContent=admin.displayName||admin.username;$("avatar").textContent=(admin.displayName||admin.username||"А").slice(0,1).toUpperCase();await refreshAll();startPolling()}else showLogin()}catch(e){if(!String(e.message).includes("вход"))showLogin()}}
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();$("loginError").textContent="";const b=e.submitter;b.disabled=true;try{const d=await api("/api/admin-login",{method:"POST",body:JSON.stringify({username:$("loginUser").value,password:$("loginPass").value})});admin=d.admin;$("adminName").textContent=admin.displayName||admin.username;$("avatar").textContent=(admin.displayName||admin.username||"А").slice(0,1).toUpperCase();hideLogin();$("loginPass").value="";await refreshAll();startPolling()}catch(err){$("loginError").textContent=err.message}finally{b.disabled=false}});
 async function logout(){try{await api("/api/admin-login",{method:"DELETE"})}catch{}admin=null;clearInterval(pollTimer);showLogin()}
-function navigate(page){activePage=page;document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===page+"Page"));document.querySelectorAll(".bottom button").forEach(x=>x.classList.toggle("active",x.dataset.page===page));if(page==="orders")loadOrders();if(page==="customers")loadCustomers();if(page==="map")renderDeliveries();if(page==="settings"){loadYandexSettings();loadTelegramSettings();}window.scrollTo({top:0,behavior:"smooth"})}
+function navigate(page){activePage=page;document.querySelectorAll(".page").forEach(x=>x.classList.toggle("active",x.id===page+"Page"));document.querySelectorAll(".bottom button").forEach(x=>x.classList.toggle("active",x.dataset.page===page));if(page==="orders")loadOrders();if(page==="customers")loadCustomers();if(page==="map")renderDeliveries();if(page==="settings"){loadYandexSettings();loadTelegramSettings();if(admin?.role==="owner"){ $("adminTeamCard").classList.remove("hidden"); loadMobileAdminTeam(); }else $("adminTeamCard").classList.add("hidden");}window.scrollTo({top:0,behavior:"smooth"})}
+
+const mobileRoleNames={admin:"Администратор",manager:"Менеджер",operator:"Оператор",analyst:"Аналитик",owner:"Владелец"};
+let mobileAdminUsers=[];
+async function loadMobileAdminTeam(){
+ try{
+  const d=await api("/api/admin-users");
+  mobileAdminUsers=d.users||[];
+  $("mobileAdminTeamList").innerHTML=mobileAdminUsers.map(u=>'<div class="row"><div class="bubble">'+esc((u.displayName||u.username).slice(0,1).toUpperCase())+'</div><div class="grow"><b>'+esc(u.displayName)+' '+(u.role==="owner"?'<span class="pill purple">Владелец</span>':'')+'</b><small>@'+esc(u.username)+' · '+esc(mobileRoleNames[u.role]||u.role)+'</small><small>'+(u.lastLoginAt?'Вход: '+date(u.lastLoginAt):'Ещё не входил')+'</small></div><span class="pill '+(u.active?'green':'orange')+'">'+(u.active?'Активен':'Отключён')+'</span>'+(u.role!=="owner"?'<button class="btn soft small" onclick="editMobileAdmin('+Number(u.id)+')">Изменить</button><button class="btn '+(u.active?'danger':'good')+' small" onclick="toggleMobileAdmin('+Number(u.id)+','+(!u.active)+')">'+(u.active?'Отключить':'Включить')+'</button>':'')+'</div>').join("")||'<div class="empty">Администраторов пока нет.</div>';
+ }catch(e){$("mobileAdminTeamList").innerHTML='<div class="empty">'+esc(e.message)+'</div>'}
+}
+function showMobileAdminForm(){
+ $("detailTitle").textContent="Новый администратор";
+ $("detailBody").innerHTML='<form id="mobileAdminForm" onsubmit="createMobileAdmin(event)"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80"></label><label class="field">Логин<input name="username" required minlength="3" maxlength="40" pattern="[a-zA-Z0-9._-]{3,40}" autocomplete="off"></label><label class="field">Пароль (минимум 12 символов)<input name="password" type="password" required minlength="12" maxlength="200" autocomplete="new-password"></label><label class="field">Роль<select name="role"><option value="manager">Менеджер</option><option value="operator">Оператор</option><option value="analyst">Аналитик</option><option value="admin">Администратор</option></select></label><button class="btn block" type="submit">Создать учётную запись</button></form>';
+ $("detailWrap").classList.add("open");
+}
+async function createMobileAdmin(e){
+ e.preventDefault();const f=new FormData(e.target);const b=e.submitter;b.disabled=true;
+ try{await api("/api/admin-users",{method:"POST",body:JSON.stringify({displayName:f.get("displayName"),username:f.get("username"),password:f.get("password"),role:f.get("role")})});closeDetail();toast("Администратор создан");await loadMobileAdminTeam()}
+ catch(err){toast(err.message)}finally{b.disabled=false}
+}
+function editMobileAdmin(id){
+ const u=mobileAdminUsers.find(x=>Number(x.id)===Number(id));if(!u)return;
+ $("detailTitle").textContent="Учётная запись";
+ $("detailBody").innerHTML='<form onsubmit="saveMobileAdmin(event,'+Number(id)+')"><label class="field">Имя сотрудника<input name="displayName" required minlength="2" maxlength="80" value="'+esc(u.displayName)+'"></label><label class="field">Логин<input value="'+esc(u.username)+'" disabled></label><label class="field">Роль<select name="role">'+["admin","manager","operator","analyst"].map(r=>'<option value="'+r+'" '+(u.role===r?"selected":"")+'>'+mobileRoleNames[r]+'</option>').join("")+'</select></label><label class="field">Новый пароль (необязательно, минимум 12 символов)<input name="password" type="password" minlength="12" maxlength="200" autocomplete="new-password"></label><button class="btn block" type="submit">Сохранить</button></form>';
+ $("detailWrap").classList.add("open");
+}
+async function saveMobileAdmin(e,id){
+ e.preventDefault();const f=new FormData(e.target);const password=String(f.get("password")||"");const b=e.submitter;b.disabled=true;
+ try{await api("/api/admin-users",{method:"PATCH",body:JSON.stringify({id,displayName:f.get("displayName"),role:f.get("role"),...(password?{password}:{})})});closeDetail();toast("Учётная запись обновлена");await loadMobileAdminTeam()}
+ catch(err){toast(err.message)}finally{b.disabled=false}
+}
+async function toggleMobileAdmin(id,active){
+ if(!confirm(active?"Включить доступ этому сотруднику?":"Отключить доступ? Все его текущие сессии будут отозваны."))return;
+ try{await api("/api/admin-users",{method:"PATCH",body:JSON.stringify({id,active})});toast(active?"Доступ включён":"Доступ отключён");await loadMobileAdminTeam()}
+ catch(e){toast(e.message)}
+}
+
 async function refreshAll(){await Promise.allSettled([loadDashboard(),loadOrders()]);renderUrgent();renderDeliveries()}
 async function loadDashboard(){try{const d=await api("/api/dashboard");const s=d.summary||{};$("salesToday").textContent=money(s.salesToday);$("ordersToday").textContent=s.ordersToday??0;$("awaitingCount").textContent=s.awaitingCount??0;$("inProgressCount").textContent=s.inProgressCount??0;$("todayText").textContent=new Date().toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long"})}catch(e){console.warn(e)}}
 async function loadOrders(){try{const d=await api("/api/orders");const fresh=d.orders||[];if(lastKnownOrderIds.size){const newOnes=fresh.filter(o=>!lastKnownOrderIds.has(String(o.id))&&o.status==="awaiting_confirmation");if(newOnes.length)notifyNewOrders(newOnes)}lastKnownOrderIds=new Set(fresh.map(o=>String(o.id)));orders=fresh;$("ordersCount").textContent=orders.length+" заказов";renderOrders();renderUrgent();renderDeliveries();if(selectedOrder){const updated=orders.find(o=>String(o.id)===String(selectedOrder.id));if(updated)selectedOrder=updated}}catch(e){console.warn(e)}}

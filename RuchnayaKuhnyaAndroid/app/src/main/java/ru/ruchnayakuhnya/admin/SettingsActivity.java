@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.widget.*;
+import android.webkit.CookieManager;
 
 public class SettingsActivity extends Activity {
     android.content.SharedPreferences p;
@@ -30,6 +31,6 @@ public class SettingsActivity extends Activity {
     Switch addSwitch(String title,String sub,boolean checked){LinearLayout card=new LinearLayout(this);card.setOrientation(1);card.setPadding(14,10,14,10);card.setBackgroundColor(-1);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=9;box.addView(card,lp);TextView t=new TextView(this);t.setText(title);t.setTextSize(16);t.setTypeface(null,1);t.setTextColor(0xff211b35);card.addView(t);TextView d=new TextView(this);d.setText(sub);d.setTextColor(0xff817b91);card.addView(d);Switch sw=new Switch(this);sw.setChecked(checked);card.addView(sw);return sw;}
     void addInfo(String title,String value){TextView t=new TextView(this);t.setText(title+"\n"+value);t.setTextColor(0xff51476b);t.setPadding(14,12,14,12);t.setBackgroundColor(0xffebe6f7);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=10;box.addView(t,lp);}
     void addButton(String text,Runnable run){Button b=new Button(this);b.setText(text);b.setTextColor(-1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(purple));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=9;box.addView(b,lp);b.setOnClickListener(v->run.run());}
-    void startMonitor(){Intent i=new Intent(this,OrderMonitorService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}
+    void startMonitor(){String cookie=CookieManager.getInstance().getCookie(MainActivity.URL);if(cookie!=null&&!cookie.isEmpty())p.edit().putString("cookie",cookie).apply();CookieManager.getInstance().flush();Intent i=new Intent(this,OrderMonitorService.class);if(Build.VERSION.SDK_INT>=26)startForegroundService(i);else startService(i);}
     void stopMonitor(){stopService(new Intent(this,OrderMonitorService.class));}
 }

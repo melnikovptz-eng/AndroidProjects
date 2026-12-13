@@ -192,6 +192,18 @@ export default async function handler(req,res){
    notification="failed";
    console.error("Order saved but SMS notification failed",{orderNumber,message:notificationError?.message});
   }
+  // Notify the store owner in Telegram too; notification failures never affect order creation.
+  try{
+   const tg=await sql`SELECT token_enc AS "tokenEnc",admin_chat_id AS "adminChatId" FROM telegram_bot_settings WHERE id=1`;
+   if(tg[0]?.tokenEnc&&tg[0]?.adminChatId){
+    const token=openSecret(tg[0].tokenEnc);
+    const caption="🆕 <b>Новый заказ с сайта №"+orderNumber+"</b>\n"+String(body.name).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+" · "+String(body.phone).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")+"\nСумма: <b>"+(goodsTotal+deliveryTotal).toLocaleString("ru-RU")+" ₽</b>";
+    let r=await fetch("https://api.telegram.org/bot"+token+"/sendPhoto",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:tg[0].adminChatId,photo:"https://ruchnaya-kuhnya.vercel.app/assets/food/pork_beef.jpg",caption,parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});
+    let d=await r.json().catch(()=>({}));
+    if(!r.ok||!d.ok){r=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:tg[0].adminChatId,text:caption,parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});d=await r.json().catch(()=>({}));}
+    if(!r.ok||!d.ok)console.warn("Telegram new website order notification failed",d.description||r.status);
+   }
+  }catch(tgError){console.warn("Telegram new website order notification failed",tgError?.message||tgError)}
   return json(res,201,{orderNumber,status:"awaiting_confirmation",paymentStatus:"unpaid",total:goodsTotal+deliveryTotal,notification,idempotent:false});
  }catch(error){if(error.message==="PRODUCT_NOT_FOUND")return json(res,400,{error:"Один из товаров больше недоступен. Обновите корзину."});const diagnosticId=`ord-${Date.now().toString(36)}`;console.error("orders API failure",{diagnosticId,stage,message:error?.message,stack:error?.stack});return json(res,500,{error:"Не удалось сохранить заказ",diagnosticId,stage})}
 }

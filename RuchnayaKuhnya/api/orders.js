@@ -106,8 +106,9 @@ async function processMessage(sql,token,settings,m){
    const ids=cart.map(x=>Number(x.id)).filter(Number.isSafeInteger);const products=await sql`SELECT id,name,price_rub AS price,unit FROM products WHERE active=TRUE AND id=ANY(${ids})`;const map=new Map(products.map(p=>[Number(p.id),p]));let total=0,lines=[];
    for(const item of cart){const p=map.get(Number(item.id));const q=Number(item.quantity);if(!p||!Number.isFinite(q)||q<=0||q>100)continue;const line=Math.round(Number(p.price)*q);total+=line;lines.push("• "+p.name+" × "+q+" "+p.unit+" — "+line.toLocaleString("ru-RU")+" ₽")}
    if(!lines.length){await say(token,chat,"Товары изменились. Соберите корзину заново.",{reply_markup:kb()});return}
+   const deliveryTotal=address==="Самовывоз"?0:390;const finalTotal=total+deliveryTotal;
    await saveSession(sql,chat,user,{state:{step:"confirm",address}});
-   await say(token,chat,"<b>Проверьте заказ перед отправкой</b>\n"+lines.join("\n")+"\n\nИмя: "+String(s.name||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nТелефон: "+String(s.phone||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nПолучение: "+address+"\nИтого: <b>"+total.toLocaleString("ru-RU")+" ₽</b>",{reply_markup:{inline_keyboard:[[{text:"✅ Подтвердить заказ",callback_data:"place-order"},{text:"↩ Отмена",callback_data:"cancel-order"}]]}});return;
+   await say(token,chat,"<b>Проверьте заказ перед отправкой</b>\n"+lines.join("\n")+"\n\nИмя: "+String(s.name||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/</g,"&lt;")+"\nТелефон: "+String(s.phone||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\nПолучение: "+address+"\nДоставка: "+deliveryTotal.toLocaleString("ru-RU")+" ₽\nИтого: <b>"+finalTotal.toLocaleString("ru-RU")+" ₽</b>",{reply_markup:{inline_keyboard:[[{text:"✅ Подтвердить заказ",callback_data:"place-order"},{text:"↩ Отмена",callback_data:"cancel-order"}]]}});return;
   }
  }
  if(text==="/catalog"){await processCallback(sql,token,settings,{id:"catalog",message:m});return}
@@ -124,14 +125,14 @@ async function processCallback(sql,token,settings,q){
   const cart=Array.isArray(s.cart)?s.cart:[];const ids=cart.map(x=>Number(x.id)).filter(Number.isSafeInteger);const products=await sql`SELECT id,name,price_rub AS price,unit FROM products WHERE active=TRUE AND id=ANY(${ids})`;const map=new Map(products.map(p=>[Number(p.id),p]));let total=0,valid=[];
   for(const item of cart){const p=map.get(Number(item.id));const q=Number(item.quantity);if(!p||!Number.isFinite(q)||q<=0||q>100)continue;const line=Math.round(Number(p.price)*q);total+=line;valid.push({p,q,line})}
   if(!valid.length){await say(token,chat,"Товары изменились. Соберите корзину заново.",{reply_markup:kb()});return}
-  const address=String(s.state.address).slice(0,500);
-  const orderRows=await sql`INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total,status,payment_status,customer_user_id,idempotency_key,source,telegram_chat_id,telegram_user_id) VALUES(${s.name||q.from?.first_name||"Покупатель"},${s.phone||""},${address},'Заказ из Telegram',${total},0,${total},'awaiting_confirmation','unpaid',NULL,${"tg-"+chat+"-"+Date.now()},'telegram',${chat},${user}) RETURNING id`;
+  const address=String(s.state.address).slice(0,500);const deliveryTotal=address==="Самовывоз"?0:390;const finalTotal=total+deliveryTotal;
+  const orderRows=await sql`INSERT INTO orders(customer_name,phone,address,comment,goods_total,delivery_total,total,status,payment_status,customer_user_id,idempotency_key,source,telegram_chat_id,telegram_user_id) VALUES(${s.name||q.from?.first_name||"Покупатель"},${s.phone||""},${address},'Заказ из Telegram',${total},${deliveryTotal},${finalTotal},'awaiting_confirmation','unpaid',NULL,${"tg-"+chat+"-"+Date.now()},'telegram',${chat},${user}) RETURNING id`;
   const orderId=orderRows[0].id;
   for(const x of valid)await sql`INSERT INTO order_items(order_id,product_id,product_name,quantity,unit,unit_price,line_total) VALUES(${orderId},${x.p.id},${x.p.name},${x.q},${x.p.unit},${x.p.price},${x.line})`;
   await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${orderId},'awaiting_confirmation','Заказ оформлен через Telegram',NULL)`;
   await saveSession(sql,chat,user,{cart:[],state:{},address});
-  await say(token,chat,"✅ <b>Заказ №"+orderId+" оформлен!</b>\nСумма: <b>"+total.toLocaleString("ru-RU")+" ₽</b>\nАдрес: "+address+"\nМы сообщим вам об изменении статуса.",{reply_markup:kb()});
-  if(settings.admin_chat_id)try{await say(token,settings.admin_chat_id,"🆕 <b>Новый заказ из Telegram №"+orderId+"</b>\n"+(s.name||"Покупатель")+" · "+(s.phone||"")+"\nСумма: "+total.toLocaleString("ru-RU")+" ₽")}catch(e){console.warn("Telegram admin notify",e.message)}
+  await say(token,chat,"✅ <b>Заказ №"+orderId+" оформлен!</b>\nСумма: <b>"+finalTotal.toLocaleString("ru-RU")+" ₽</b>\nАдрес: "+address+"\nМы сообщим вам об изменении статуса.",{reply_markup:kb()});
+  if(settings.admin_chat_id)try{await say(token,settings.admin_chat_id,"🆕 <b>Новый заказ из Telegram №"+orderId+"</b>\n"+(s.name||"Покупатель")+" · "+(s.phone||"")+"\nСумма: "+finalTotal.toLocaleString("ru-RU")+" ₽")}catch(e){console.warn("Telegram admin notify",e.message)}
   return;
  }
  if(data==="cancel-order"){await saveSession(sql,chat,user,{state:{}});await say(token,chat,"Оформление отменено. Корзина сохранена.",{reply_markup:kb()});return}

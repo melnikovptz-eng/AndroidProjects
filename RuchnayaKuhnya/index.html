@@ -14,14 +14,20 @@
  .order-history{display:grid;gap:5px;padding:12px;margin:10px 0;border:1px solid #e6e2dc;border-radius:12px;background:#fff}.order-history span,.order-history small{font-size:13px;color:#68635d}.order-history strong{font-size:17px}.buildInfoFooter{padding:18px 16px 110px;text-align:center;color:#777;font-size:12px;background:#faf9f6}.buildInfoFooter time{font-weight:700;color:#555}
 /* Mobile layout corrections: keep the sticky cart compact and never cover product controls. */
 @media(max-width:850px){
- body{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+ body{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
  .top{min-height:64px;height:auto;padding:8px 14px;gap:8px}
  .logo{font-size:15px;line-height:1.15;gap:7px;min-width:0;max-width:48%;flex:1 1 auto}
  .logoMark{width:32px;height:32px;flex:0 0 32px}
  .topright{gap:8px;flex:0 0 auto}
  .cartlink{font-size:13px;padding:6px 2px;white-space:nowrap}
  .hamb{font-size:23px;padding:4px}
- .shop{margin-bottom:20px;padding-bottom:12px}
+ .shop{margin-bottom:24px;padding-bottom:20px}
+ .details{padding-bottom:12px}
+ .cartbar{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:48px auto;row-gap:8px;align-items:center}
+ .cartitems{grid-row:1;grid-column:1/-1;min-height:48px;height:48px;overflow-x:auto;overflow-y:hidden;align-items:center}
+ .totalbox{grid-row:2;grid-column:1}
+ .checkoutBtn{grid-row:2;grid-column:2;justify-self:end}
+ .cartbar .cartitems .empty{padding:0 4px}
  .cartbar{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));min-height:76px}.cartModalPanel{max-height:calc(100dvh - 24px)}.cartModalBody{min-height:100px}
  .cartitems{display:flex!important;grid-column:1/-1;height:48px;gap:12px}
  .cartitem{min-width:175px;padding-right:10px}
@@ -52,7 +58,7 @@
 <div class="crumb">⌂　Главная　›　Каталог　›　<b>Голубцы</b></div>
 <main class="shop">
 <section class="gallery"><div class="heroWrap"><img id="hero" class="hero" src="assets/food/pork_beef.jpg" alt="Домашние голубцы"><button class="galleryArrow left" onclick="moveGallery(-1)">‹</button><button class="galleryArrow right" onclick="moveGallery(1)">›</button></div><div class="thumbs" id="thumbs"></div><div class="benefits"><span><i>♧</i> Натуральные ингредиенты</span><span><i>♙</i> Домашний рецепт</span><span><i>♡</i> Приготовлено с любовью</span></div></section>
-<section class="details"><h1>Голубцы</h1><p class="subtitle">Нежные, сочные, с различными начинками</p><div class="sectionline"></div><h2 class="sectiontitle">Выберите начинку:</h2><div class="products" id="products"></div><button class="addBtn" onclick="addSelected()">🛒　Добавить выбранные в корзину</button><p class="note">Вес регулируется с шагом 500 г. Вы можете выбрать несколько начинок — стоимость каждой рассчитывается отдельно.</p></section>
+<section class="details"><h1>Голубцы</h1><p class="subtitle">Нежные, сочные, с различными начинками</p><div class="sectionline"></div><h2 class="sectiontitle">Выберите начинку:</h2><div class="products" id="products"></div><p class="note">Вес регулируется с шагом 500 г. Вы можете выбрать несколько начинок — стоимость каждой рассчитывается отдельно.</p></section>
 </main>
 <footer class="cartbar" id="cartbar"><div class="cartitems" id="cartItems"><div class="empty">Корзина пока пуста</div></div><div class="totalbox"><small>Итого:</small><b id="total">0 ₽</b></div><button class="clearCartBtn" type="button" onclick="clearCart()">Очистить корзину</button><button class="checkoutBtn" onclick="openCheckout()">Оформить заказ</button></footer>
 <div class="modal" id="cartModal" role="dialog" aria-modal="true" aria-labelledby="cartModalTitle" onclick="if(event.target===this)closeCart()"><div class="panel cartModalPanel"><div class="cartModalHead"><h2 id="cartModalTitle">Ваша корзина</h2><button class="secondary" style="border:0;border-radius:10px;padding:8px 12px" onclick="closeCart()">✕</button></div><div class="cartModalBody" id="fullCartItems"><div class="empty">Корзина пока пуста</div></div><div class="cartModalFoot"><strong>Итого: <span id="fullCartTotal">0 ₽</span></strong><div class="cartModalActions"><button class="cartModalClear" onclick="clearCart()">Очистить</button><button class="cartModalCheckout" onclick="closeCart();openCheckout()">Оформить заказ</button></div></div></div></div>

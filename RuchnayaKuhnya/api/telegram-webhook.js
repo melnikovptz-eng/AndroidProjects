@@ -11,7 +11,8 @@ async function processMessage(sql,token,settings,m){
  const text=String(m.text||"").trim();
  if(text==="/start"||text==="/start menu"){
   await saveSession(sql,chat,user,{state:{},cart:s.cart||[]});
-  await say(token,chat,"<b>Добро пожаловать в «Ручную кухню Елены»! ❤️</b>\nДомашние блюда, приготовленные с заботой. Выберите, что хотите сделать.\n\nВаш Telegram ID: <code>"+chat+"</code>",{reply_markup:kb()});return;
+  const welcome="<b>Добро пожаловать в «Ручную кухню Елены»! ❤️</b>\nДомашние блюда, приготовленные с заботой. Выберите, что хотите сделать.\n\nВаш Telegram ID: <code>"+chat+"</code>";
+  try{await callBot(token,"sendPhoto",{chat_id:chat,photo:"https://ruchnaya-kuhnya.vercel.app/assets/food/pork_beef.jpg",caption:welcome,parse_mode:"HTML",reply_markup:kb()})}catch{await say(token,chat,welcome,{reply_markup:kb()})}return;
  }
  if(text==="/admin"){
   await say(token,chat,"Ваш Telegram chat ID: <code>"+chat+"</code>\nСкопируйте его в настройках бота в админке магазина.");return;
@@ -46,7 +47,7 @@ async function processCallback(sql,token,settings,q){
  if(data==="catalog"){
   const products=await sql`SELECT id,name,description,price_rub AS price,unit,image_url AS image FROM products WHERE active=TRUE ORDER BY sort_order,id LIMIT 30`;
   if(!products.length){await say(token,chat,"Каталог пока пуст.",{reply_markup:kb()});return}
-  for(const p of products){const caption="<b>"+p.name+"</b>\n"+String(p.description||"Домашнее блюдо").slice(0,500)+"\n\n<b>"+Number(p.price).toLocaleString("ru-RU")+" ₽ / "+p.unit+"</b>";const markup={inline_keyboard:[[{text:"➕ Добавить в корзину",callback_data:"add:"+p.id}]]};if(p.image){try{await callBot(token,"sendPhoto",{chat_id:chat,photo:p.image,caption,parse_mode:"HTML",reply_markup:markup});continue}catch{}}
+  for(const p of products){const caption="<b>"+p.name+"</b>\n"+String(p.description||"Домашнее блюдо").slice(0,500)+"\n\n<b>"+Number(p.price).toLocaleString("ru-RU")+" ₽ / "+p.unit+"</b>";const markup={inline_keyboard:[[{text:"➕ Добавить в корзину",callback_data:"add:"+p.id}]]};const fallbackImages={"Свинина + говядина":"pork_beef.jpg","Свинина + курица":"pork_chicken.jpg","Свинина":"pork.jpg","Курица":"chicken.jpg","Ленивые голубцы":"lazy.jpg","Пекинская капуста":"pekin.jpg","Овощи и грибы":"vegetarian.jpg"};const imageUrl=p.image||("https://ruchnaya-kuhnya.vercel.app/assets/food/"+(fallbackImages[p.name]||"pork_beef.jpg"));try{await callBot(token,"sendPhoto",{chat_id:chat,photo:imageUrl,caption,parse_mode:"HTML",reply_markup:markup});continue}catch{}
    await say(token,chat,caption,{reply_markup:markup});
   }return;
  }
@@ -62,6 +63,7 @@ async function processCallback(sql,token,settings,q){
  }
  if(data==="clear"){await saveSession(sql,chat,user,{cart:[]});await say(token,chat,"Корзина очищена.",{reply_markup:kb()});return}
  if(data==="checkout"){
+  if(!settings.enabled){await say(token,chat,"Приём новых заказов через Telegram сейчас временно выключен. Попробуйте позже.",{reply_markup:kb()});return}
   if(!(s.cart||[]).length){await say(token,chat,"Сначала добавьте товары в корзину.");return}
   await saveSession(sql,chat,user,{state:{step:"name"}});await say(token,chat,"📝 Как вас зовут?");return;
  }
@@ -76,7 +78,7 @@ export default async function handler(req,res){
  if(!method(req,res,["POST"]))return;
  try{
   const sql=db();const rows=await sql`SELECT token_enc AS "tokenEnc",webhook_secret_enc AS "secretEnc",enabled,admin_chat_id FROM telegram_bot_settings WHERE id=1`;const cfg=rows[0];
-  if(!cfg?.tokenEnc||!cfg.secretEnc||!cfg.enabled)return json(res,200,{ok:true});
+  if(!cfg?.tokenEnc||!cfg.secretEnc)return json(res,200,{ok:true});
   const supplied=String(req.headers["x-telegram-bot-api-secret-token"]||"");const expected=openSecret(cfg.secretEnc);
   if(supplied.length!==expected.length||!Buffer.from(supplied).equals(Buffer.from(expected)))return json(res,401,{error:"Unauthorized"});
   const token=openSecret(cfg.tokenEnc),update=req.body||{};

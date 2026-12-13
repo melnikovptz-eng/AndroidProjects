@@ -92,6 +92,12 @@ async function processMessage(sql,token,settings,m){
   await say(token,chat,"Ваш Telegram chat ID: <code>"+chat+"</code>\nСкопируйте его в настройках бота в админке магазина.");return;
  }
  if(s.state?.step){
+  if(s.state.step==="support"){
+   const message=String(text||m.caption||"").trim().slice(0,2000);
+   if(!message){await say(token,chat,"Напишите сообщение текстом.");return}
+   if(settings.admin_chat_id)try{await say(token,settings.admin_chat_id,"✉️ <b>Сообщение покупателя из Telegram</b>\nChat ID: <code>"+chat+"</code>\nИмя: "+String(m.from?.first_name||"").replace(/&/g,"&amp;").replace(/</g,"&lt;")+"\n\n"+message.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))}catch(e){console.warn("Telegram support forward failed",e.message)}
+   await saveSession(sql,chat,user,{state:{}});await say(token,chat,"Спасибо! Сообщение передано продавцу. ❤️",{reply_markup:kb()});return;
+  }
   if(s.state.step==="name"){await saveSession(sql,chat,user,{name:text.slice(0,120),state:{step:"phone"}});await say(token,chat,"📱 Отправьте номер телефона кнопкой ниже или введите его вручную.",{reply_markup:{keyboard:[[{text:"📲 Поделиться телефоном",request_contact:true}]],resize_keyboard:true,one_time_keyboard:true}});return}
   if(s.state.step==="phone"){const phone=String(m.contact?.phone_number||text).replace(/[^+\d() -]/g,"").slice(0,40);if(phone.length<6){await say(token,chat,"Похоже, номер слишком короткий. Введите телефон ещё раз.");return}await saveSession(sql,chat,user,{phone,state:{step:"address"}});await say(token,chat,"📍 Напишите адрес доставки. Для самовывоза нажмите кнопку ниже.",{reply_markup:{keyboard:[[{text:"Самовывоз"}]],resize_keyboard:true,one_time_keyboard:true}});return}
   if(s.state.step==="address"){
@@ -130,10 +136,14 @@ async function processCallback(sql,token,settings,q){
   const cart=Array.isArray(s.cart)?s.cart:[];const old=cart.find(x=>Number(x.id)===id);if(old)old.quantity=Number(old.quantity)+0.5;else cart.push({id:p.id,name:p.name,quantity:0.5,unit:p.unit,price:p.price});await saveSession(sql,chat,user,{cart});
   await say(token,chat,"➕ Добавлено: "+p.name+" · 0,5 "+p.unit,{reply_markup:kb()});return;
  }
+ if(data.startsWith("dec:")){
+  const id=Number(data.slice(4));const cart=Array.isArray(s.cart)?s.cart:[];const item=cart.find(x=>Number(x.id)===id);if(item){item.quantity=Number(item.quantity)-0.5;if(item.quantity<=0)cart.splice(cart.indexOf(item),1)}await saveSession(sql,chat,user,{cart});await processCallback(sql,token,settings,{...q,data:"cart"});return;
+ }
  if(data==="cart"){
   const cart=Array.isArray(s.cart)?s.cart:[];if(!cart.length){await say(token,chat,"🧺 Корзина пока пуста.",{reply_markup:kb()});return}
-  let total=0,lines=[];for(const x of cart){const line=Math.round(Number(x.price)*Number(x.quantity));total+=line;lines.push("• "+x.name+" × "+x.quantity+" "+x.unit+" — "+line.toLocaleString("ru-RU")+" ₽")}
-  await say(token,chat,"<b>Ваша корзина</b>\n"+lines.join("\n")+"\n\nИтого: <b>"+total.toLocaleString("ru-RU")+" ₽</b>",{reply_markup:{inline_keyboard:[[{text:"🗑 Очистить",callback_data:"clear"},{text:"Оформить заказ →",callback_data:"checkout"}],[{text:"Продолжить покупки",callback_data:"catalog"}]]}});return;
+  let total=0,lines=[],rows=[];for(const x of cart){const line=Math.round(Number(x.price)*Number(x.quantity));total+=line;lines.push("• "+x.name+" × "+x.quantity+" "+x.unit+" — "+line.toLocaleString("ru-RU")+" ₽");rows.push([{text:"− 0,5",callback_data:"dec:"+x.id},{text:"+ 0,5",callback_data:"add:"+x.id}])}
+  rows.push([{text:"🗑 Очистить",callback_data:"clear"},{text:"Оформить заказ →",callback_data:"checkout"}],[{text:"Продолжить покупки",callback_data:"catalog"}]);
+  await say(token,chat,"<b>Ваша корзина</b>\n"+lines.join("\n")+"\n\nИтого: <b>"+total.toLocaleString("ru-RU")+" ₽</b>\n\nКоличество можно менять шагом 0,5.",{reply_markup:{inline_keyboard:rows}});return;
  }
  if(data==="clear"){await saveSession(sql,chat,user,{cart:[]});await say(token,chat,"Корзина очищена.",{reply_markup:kb()});return}
  if(data==="checkout"){
@@ -146,7 +156,7 @@ async function processCallback(sql,token,settings,q){
   if(!rows.length){await say(token,chat,"Пока заказов нет.",{reply_markup:kb()});return}
   await say(token,chat,"<b>Ваши заказы</b>\n"+rows.map(o=>"№"+o.id+" · "+(STATUS_TEXT[o.status]||o.status)+" · "+Number(o.total).toLocaleString("ru-RU")+" ₽").join("\n"),{reply_markup:kb()});return;
  }
- if(data==="contact"){await say(token,chat,"Связаться с продавцом можно ответным сообщением. Мы увидим ваш запрос после настройки канала поддержки.",{reply_markup:kb()});return}
+ if(data==="contact"){await saveSession(sql,chat,user,{state:{step:"support"}});await say(token,chat,"Напишите сообщение продавцу. Я передам его владельцу магазина.");return}
 }
 async function telegramWebhookHandler(req,res){
  if(!method(req,res,["POST"]))return;

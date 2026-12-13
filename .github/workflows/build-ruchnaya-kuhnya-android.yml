@@ -5,6 +5,8 @@ on:
     paths:
       - 'RuchnayaKuhnyaAndroid/**'
       - '.github/workflows/build-ruchnaya-kuhnya-android.yml'
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,6 +29,17 @@ jobs:
       - name: Build APK
         working-directory: RuchnayaKuhnyaAndroid
         run: gradle assembleDebug
+      - name: Publish stable latest APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: Последняя версия Android-приложения
+          body: Автоматически обновляемая ссылка на последнюю успешно собранную версию приложения администратора.
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
+          files: RuchnayaKuhnyaAndroid/app/build/outputs/apk/debug/app-debug.apk
+          name_template: RuchnayaKuhnya-Android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: RuchnayaKuhnya-admin-debug

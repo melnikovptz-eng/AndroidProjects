@@ -14,13 +14,13 @@ import java.util.*;
 public class OrderMonitorService extends Service {
     static final String CHANNEL="order_monitor", ALERT="new_order_alert";
     static final int FOREGROUND_ID=4101, ALERT_ID=4102;
-    Handler handler; MediaPlayer player; boolean first=true; String cookie="";
+    Handler handler; MediaPlayer player; Ringtone oneShotRingtone; boolean first=true; String cookie="";
     Set<String> seen=new HashSet<>();
     Runnable poller=()->poll();
     @Override public void onCreate(){super.onCreate();handler=new Handler(Looper.getMainLooper());createChannels();}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
         if(!getSharedPreferences("monitor",0).getBoolean("enabled",false)){stopSelf();return START_NOT_STICKY;}
-        if(intent!=null&&"ACK".equals(intent.getAction())){startForeground(FOREGROUND_ID,foreground("Контроль заказов работает"));stopAlarm();return START_STICKY;}
+        if(intent!=null&&("ACK".equals(intent.getAction())||"STOP_ALARM".equals(intent.getAction()))){startForeground(FOREGROUND_ID,foreground("Сигнал отключён · контроль продолжается"));stopAlarm();String id=intent.getStringExtra("id");if(id!=null){getSystemService(NotificationManager.class).cancel(ALERT_ID+Math.abs(id.hashCode()%10000));}return START_STICKY;}
         cookie=getSharedPreferences("monitor",0).getString("cookie","");
         Set<String> saved=getSharedPreferences("monitor",0).getStringSet("seen",null);
         if(saved!=null&&!saved.isEmpty()){seen=new HashSet<>(saved);first=false;}
@@ -48,9 +48,11 @@ public class OrderMonitorService extends Service {
         Notification n=new Notification.Builder(this,ALERT).setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("Новый заказ №"+id).setContentText(name+" · "+total+" ₽").setStyle(new Notification.BigTextStyle().bigText("Новый заказ №"+id+"\n"+name+"\nСумма: "+total+" ₽")).setAutoCancel(false).addAction(android.R.drawable.ic_menu_agenda,"Отключить сигнал",pi).setContentIntent(PendingIntent.getActivity(this,2,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build();
         getSystemService(NotificationManager.class).notify(ALERT_ID+Math.abs(id.hashCode()%10000),n);
         if(getSharedPreferences("monitor",0).getBoolean("vibrate",true)){Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null&&v.hasVibrator())v.vibrate(VibrationEffect.createWaveform(new long[]{0,450,180,450},-1));}
-        if(getSharedPreferences("monitor",0).getBoolean("sound",true)){if(getSharedPreferences("monitor",0).getBoolean("repeat",true))startAlarm();else testSound(this);}}
+        if(getSharedPreferences("monitor",0).getBoolean("sound",true)){if(getSharedPreferences("monitor",0).getBoolean("repeat",true))startAlarm();else playOneShot();}}
     void startAlarm(){if(player!=null&&player.isPlaying())return;try{Uri uri=Settings.System.DEFAULT_ALARM_ALERT_URI;player=new MediaPlayer();player.setDataSource(this,uri);player.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());player.setLooping(true);player.prepare();player.start();}catch(Exception ignored){testSound(this);}}
-    void stopAlarm(){if(player!=null){try{player.stop();player.release();}catch(Exception ignored){}player=null;}}
+    void playOneShot(){stopOneShot();try{Uri u=Settings.System.DEFAULT_ALARM_ALERT_URI;oneShotRingtone=RingtoneManager.getRingtone(this,u);if(oneShotRingtone!=null)oneShotRingtone.play();}catch(Exception ignored){}}
+    void stopOneShot(){if(oneShotRingtone!=null){try{oneShotRingtone.stop();}catch(Exception ignored){}oneShotRingtone=null;}}
+    void stopAlarm(){stopOneShot();if(player!=null){try{if(player.isPlaying())player.stop();player.release();}catch(Exception ignored){}player=null;}}
     static void testSound(Context c){try{Uri u=Settings.System.DEFAULT_ALARM_ALERT_URI;Ringtone r=RingtoneManager.getRingtone(c,u);if(r!=null)r.play();}catch(Exception ignored){}}
     @Override public void onDestroy(){handler.removeCallbacks(poller);stopAlarm();super.onDestroy();}
     @Override public android.os.IBinder onBind(Intent i){return null;}

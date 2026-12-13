@@ -19,8 +19,8 @@ public class OrderMonitorService extends Service {
     Runnable poller=()->poll();
     @Override public void onCreate(){super.onCreate();handler=new Handler(Looper.getMainLooper());createChannels();}
     @Override public int onStartCommand(Intent intent,int flags,int startId){
-        if(intent!=null&&"ACK".equals(intent.getAction())){stopAlarm();return START_NOT_STICKY;}
         if(!getSharedPreferences("monitor",0).getBoolean("enabled",false)){stopSelf();return START_NOT_STICKY;}
+        if(intent!=null&&"ACK".equals(intent.getAction())){startForeground(FOREGROUND_ID,foreground("Контроль заказов работает"));stopAlarm();return START_STICKY;}
         cookie=getSharedPreferences("monitor",0).getString("cookie","");
         Set<String> saved=getSharedPreferences("monitor",0).getStringSet("seen",null);
         if(saved!=null&&!saved.isEmpty()){seen=new HashSet<>(saved);first=false;}

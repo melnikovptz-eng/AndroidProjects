@@ -47,7 +47,7 @@ export default async function handler(req,res){
    const actor=await requirePermission(req,res,"orders:read");if(!actor)return;
    const status=String(req.query?.status||"all");
    const q=String(req.query?.q||"").trim().slice(0,100);
-   const rows=await sql`SELECT o.id,o.customer_name AS name,o.phone,o.address,o.comment,
+   const rows=await sql`SELECT o.id,o.customer_name AS name,o.phone,o.address,o.comment,o.source,
     o.goods_total AS "goodsTotal",o.delivery_total AS delivery,o.total,o.status,
     o.payment_status AS "paymentStatus",o.payment_method AS "paymentMethod",o.created_at AS "createdAt",o.status_updated_at AS "statusUpdatedAt",o.prep_started_at AS "prepStartedAt",o.prep_minutes AS "prepMinutes",o.courier_provider AS "courierProvider",o.courier_order_id AS "courierOrderId",o.courier_name AS "courierName",o.courier_phone AS "courierPhone",o.courier_tracking_url AS "courierTrackingUrl",o.courier_status AS "courierStatus",o.courier_lat AS "courierLat",o.courier_lon AS "courierLon",
     COALESCE(json_agg(json_build_object('name',i.product_name,'quantity',i.quantity,'unit',i.unit,'price',i.line_total,'unitPrice',i.unit_price)) FILTER(WHERE i.id IS NOT NULL),'[]') AS items
@@ -98,6 +98,21 @@ export default async function handler(req,res){
    stage="write-order-history";
   await sql`INSERT INTO order_status_history(order_id,status,note,changed_by) VALUES(${Number(id)},${status},${note},${actor.id})`;
    await audit(actor,"order_status_changed","order",id,{status,note});
+   // Telegram delivery is best-effort: a provider outage must never roll back the saved status.
+   try{
+    const tg=await sql`SELECT o.telegram_chat_id AS "chatId",s.token_enc AS "tokenEnc",s.enabled FROM orders o CROSS JOIN telegram_bot_settings s WHERE o.id=${Number(id)} AND s.id=1 LIMIT 1`;
+    const item=tg[0];
+    if(item?.chatId&&item.enabled&&item.tokenEnc){
+     const sent=await sql`SELECT id FROM telegram_notification_log WHERE order_id=${Number(id)} AND status=${status} AND chat_id=${item.chatId} LIMIT 1`;
+     if(!sent.length){
+      const token=openSecret(item.tokenEnc);
+      const labels={awaiting_confirmation:"Ожидает подтверждения",confirmed:"Подтверждён",preparing:"Готовится",ready:"Готов",searching_courier:"Ищем курьера",courier_assigned:"Курьер назначен",courier_picked_up:"Курьер забрал заказ",delivering:"Курьер в пути",completed:"Доставлен",cancelled:"Отменён"};
+      const response=await fetch("https://api.telegram.org/bot"+token+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:item.chatId,text:"📦 <b>Заказ №"+Number(id)+"</b>\nНовый статус: <b>"+(labels[status]||status)+"</b>"+(note?"\nКомментарий: "+note:""),parse_mode:"HTML"}),signal:AbortSignal.timeout(9000)});
+      const result=await response.json().catch(()=>({}));
+      if(response.ok&&result.ok)await sql`INSERT INTO telegram_notification_log(order_id,status,chat_id) VALUES(${Number(id)},${status},${item.chatId}) ON CONFLICT DO NOTHING`;
+     }
+    }
+   }catch(tgError){console.warn("Telegram status notification failed",tgError?.message||tgError)}
    return json(res,200,{ok:true,status:rows[0].status});
   }
   if(req.method==="POST"&&req.query?.action==="yandex-tracking"){

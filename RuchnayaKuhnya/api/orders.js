@@ -132,7 +132,7 @@ export default async function handler(req,res){
   ),inserted_items AS (
    INSERT INTO order_items(order_id,product_id,product_name,quantity,unit,unit_price,line_total)
    SELECT n.id,i.product_id,i.name,i.quantity,i.unit,i.unit_price,i.line_total FROM new_order n
-   CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalized)}::jsonb) AS i(product_id bigint,name text,quantity numeric,unit text,unit_price integer,line_total integer)
+   CROSS JOIN jsonb_to_recordset(${JSON.stringify(normalized.map(x=>({product_id:x.productId,name:x.name,quantity:x.quantity,unit:x.unit,unit_price:x.unitPrice,line_total:x.lineTotal})))}::jsonb) AS i(product_id bigint,name text,quantity numeric,unit text,unit_price integer,line_total integer)
    RETURNING id
   ) SELECT n.id FROM new_order n`;
   const orderNumber=String(created[0].id);
